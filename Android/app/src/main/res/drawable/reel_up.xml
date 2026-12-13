@@ -1,0 +1,25 @@
+<!--
+ Copyright 2024 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+<!-- Corner Back button, drawn on an 83x83 grid measured from the reference (720 px wide screen):
+     white tile, grey square, and an arrow pointing to the top-left corner. -->
+<!-- Previous reel button: arrow up, in the same style as the corner Back and hamburger buttons (83x83 grid). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="83dp" android:height="83dp"
+    android:viewportWidth="83" android:viewportHeight="83">
+    <path android:pathData="M15.25,1.25H67.75A14,14 0 0,1 81.75,15.25V67.75A14,14 0 0,1 67.75,81.75H15.25A14,14 0 0,1 1.25,67.75V15.25A14,14 0 0,1 15.25,1.25Z" android:fillColor="#FFFFFF" android:strokeColor="#8C8C8C" android:strokeWidth="2.5"/>
+    <path android:pathData="M15.5,15.5H68.5V68.5H15.5Z" android:fillColor="#00000000" android:strokeColor="#7F7F7F" android:strokeWidth="3"/>
+    <path android:pathData="M41.5,22L61,42L49.5,42L49.5,61.3L33.5,61.3L33.5,42L22,42Z" android:fillColor="#7F7F7F"/>
+</vector>

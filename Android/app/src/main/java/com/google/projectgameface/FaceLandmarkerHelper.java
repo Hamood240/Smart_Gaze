@@ -84,7 +84,15 @@ class FaceLandmarkerHelper extends HandlerThread {
     private Handler handler;
     public int mpInputWidth;
     public int mpInputHeight;
-    private float[] currBlendshapes;
+
+    /**
+     * Latest blendshape scores. Written on this thread and read on the main thread, so each
+     * frame publishes a fresh array instead of overwriting the one a reader may be using.
+     */
+    private volatile float[] currBlendshapes = new float[TOTAL_BLENDSHAPES];
+
+    /** Triple-blink recognition runs here, once per camera frame, with the frame's time. */
+    public final BlinkSequenceDetector blinkSequenceDetector = new BlinkSequenceDetector();
 
     /** How many milliseconds passed after previous image. */
     public long gapTimeMs = 1;
@@ -92,10 +100,10 @@ class FaceLandmarkerHelper extends HandlerThread {
     public long prevCallbackTimeMs = 0;
 
     public long timeSinceLastMeasurement = 0;
-    private long lastMeasurementTsMs;
+    private volatile long lastMeasurementTsMs;
 
     FaceLandmarker.FaceLandmarkerOptions options;
-    public boolean isFaceVisible;
+    public volatile boolean isFaceVisible;
     public int frontCameraOrientation = 270;
 
 
@@ -154,8 +162,6 @@ class FaceLandmarkerHelper extends HandlerThread {
         Log.i(TAG, "init : " + Thread.currentThread());
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
         isRunning = true;
-
-        currBlendshapes = new float[TOTAL_BLENDSHAPES];
 
         this.context = context;
 
@@ -310,15 +316,20 @@ class FaceLandmarkerHelper extends HandlerThread {
 
             if (result.faceBlendshapes().isPresent()) {
                 // Convert from Category to simple float array.
+                float[] blendshapes = new float[TOTAL_BLENDSHAPES];
                 for (int i = 0; i < TOTAL_BLENDSHAPES; i++) {
-                    currBlendshapes[i] = result.faceBlendshapes().get().get(0).get(i).score();
+                    blendshapes[i] = result.faceBlendshapes().get().get(0).get(i).score();
                 }
+                currBlendshapes = blendshapes;
+                blinkSequenceDetector.onFrame(
+                    BlinkSequenceDetector.blinkScore(blendshapes), result.timestampMs());
             }
 
             timeSinceLastMeasurement = SystemClock.uptimeMillis() - lastMeasurementTsMs;
             lastMeasurementTsMs = SystemClock.uptimeMillis();
         } else {
             isFaceVisible = false;
+            blinkSequenceDetector.onFaceLost();
         }
 
         long ts = SystemClock.uptimeMillis();
@@ -334,6 +345,14 @@ class FaceLandmarkerHelper extends HandlerThread {
     public float[] getBlendshapes() {
 
         return currBlendshapes;
+    }
+
+    /**
+     * Whether a face was seen recently. A stale result means the cursor is standing still
+     * only because tracking stopped, so nothing should be clicked from it.
+     */
+    public boolean hasFreshFace(long nowMs, long maxAgeMs) {
+        return isFaceVisible && nowMs - lastMeasurementTsMs <= maxAgeMs;
     }
 
     /** Recreates {@link FaceLandmarker} and resume the process. */

@@ -85,7 +85,7 @@ public class BlendshapeEventTriggerConfig {
     put(Blendshape.RAISE_LEFT_EYEBROW, "Raise left eyebrow");
     put(Blendshape.LOWER_RIGHT_EYEBROW, "Lower right eyebrow");
     put(Blendshape.LOWER_LEFT_EYEBROW, "Lower left eyebrow");
-
+    put(Blendshape.TRIPLE_BLINK, "Triple blink");
 
   }};
 
@@ -103,7 +103,13 @@ public class BlendshapeEventTriggerConfig {
     RAISE_LEFT_EYEBROW(5),
     LOWER_LEFT_EYEBROW(2),
     RAISE_RIGHT_EYEBROW(4),
-    LOWER_RIGHT_EYEBROW(1);
+    LOWER_RIGHT_EYEBROW(1),
+    /**
+     * Three quick blinks in a row (see {@link BlinkSequenceDetector}). Not a single MediaPipe
+     * score, so it has no array index; its threshold is the eye-blink score that counts as
+     * "eyes closed".
+     */
+    TRIPLE_BLINK(-2);
     public final int value;
 
     Blendshape(int index) {
@@ -111,14 +117,21 @@ public class BlendshapeEventTriggerConfig {
     }
   }
 
-  /** For converting blendshapeIndexInUI to Blendshape enum. */
+  /**
+   * For converting blendshapeIndexInUI to Blendshape enum. Saved settings store these
+   * positions, so new entries must only ever be added at the end.
+   */
   protected static final List<Blendshape> BLENDSHAPE_FROM_ORDER_IN_UI = Stream.of(
       Blendshape.OPEN_MOUTH, Blendshape.MOUTH_LEFT,
       Blendshape.MOUTH_RIGHT, Blendshape.ROLL_LOWER_MOUTH,
       Blendshape.RAISE_RIGHT_EYEBROW, Blendshape.RAISE_LEFT_EYEBROW,
       Blendshape.LOWER_RIGHT_EYEBROW, Blendshape.LOWER_LEFT_EYEBROW,
-      Blendshape.NONE
+      Blendshape.NONE,
+      Blendshape.TRIPLE_BLINK
   ).collect(Collectors.toList());
+
+  /** Default sensitivity (0-100) when the triple blink is first bound. */
+  public static final int TRIPLE_BLINK_DEFAULT_THRESHOLD_IN_UI = 50;
 
 
 
@@ -154,7 +167,7 @@ public class BlendshapeEventTriggerConfig {
     @Nullable
     public static BlendshapeAndThreshold createFromIndexInUi(
         int blendshapeIndexInUi, float threshold) {
-      if ((blendshapeIndexInUi > BLENDSHAPE_FROM_ORDER_IN_UI.size()) || (blendshapeIndexInUi < 0)) {
+      if ((blendshapeIndexInUi >= BLENDSHAPE_FROM_ORDER_IN_UI.size()) || (blendshapeIndexInUi < 0)) {
         Log.w(
             TAG,
             "Cannot create BlendshapeAndThreshold from blendshapeIndexInUi: "

@@ -54,6 +54,11 @@ public class CursorSpeed extends AppCompatActivity {
     private SeekBar seekBarBlendshapes; // The flickering of the a trigger.
     private SeekBar seekBarDelay; // Controls how long the user should hold a gesture.
 
+    private TextView textViewDwellTime; // Dwell click time, or "Off".
+    private TextView textViewDwellRadius; // Dwell click area.
+    private SeekBar seekBarDwellTime; // How long to hold the cursor still to tap (0 = off).
+    private SeekBar seekBarDwellRadius; // How far the cursor may wander while dwelling.
+
     private final int[] viewIds = {
         R.id.fasterUp,
         R.id.slowerUp,
@@ -68,8 +73,28 @@ public class CursorSpeed extends AppCompatActivity {
         R.id.fasterBlendshapes,
         R.id.slowerBlendshapes,
         R.id.fasterDelay,
-        R.id.slowerDelay
+        R.id.slowerDelay,
+        R.id.longerDwellTime,
+        R.id.shorterDwellTime,
+        R.id.largerDwellRadius,
+        R.id.smallerDwellRadius
     };
+
+    /** Text shown next to a slider for the given config and slider position. */
+    static String formatValue(String configName, int progress) {
+        if (Objects.equals(configName, CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS.toString())) {
+            return String.valueOf((int) (progress * CursorMovementConfig.RawConfigMultiplier.HOLD_TIME_MS));
+        }
+        if (Objects.equals(configName, CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS.toString())) {
+            return progress == 0
+                ? "Off"
+                : String.valueOf((int) (progress * CursorMovementConfig.RawConfigMultiplier.DWELL_TIME_MS));
+        }
+        if (Objects.equals(configName, CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS.toString())) {
+            return String.valueOf((int) (progress * CursorMovementConfig.RawConfigMultiplier.DWELL_RADIUS));
+        }
+        return String.valueOf(progress);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -121,6 +146,20 @@ public class CursorSpeed extends AppCompatActivity {
         setUpSeekBarAndTextView(
             seekBarDelay, textViewDelay, String.valueOf(CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS));
 
+        seekBarDwellTime = (SeekBar) findViewById(R.id.seekBarDwellTime);
+        textViewDwellTime = findViewById(R.id.progressDwellTime);
+        setUpSeekBarAndTextView(
+            seekBarDwellTime, textViewDwellTime,
+            String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS));
+
+        seekBarDwellRadius = (SeekBar) findViewById(R.id.seekBarDwellRadius);
+        textViewDwellRadius = findViewById(R.id.progressDwellRadius);
+        setUpSeekBarAndTextView(
+            seekBarDwellRadius, textViewDwellRadius,
+            String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS));
+        // The area can never be 0, or dwelling would never hold.
+        seekBarDwellRadius.setMin(1);
+
         // Binding buttons.
         for (int id : viewIds) {
             findViewById(id).setOnClickListener(buttonClickListener);
@@ -136,17 +175,16 @@ public class CursorSpeed extends AppCompatActivity {
             savedProgress = preferences.getInt(preferencesId, CursorMovementConfig.InitialRawValue.SMOOTH_POINTER);
         } else if (Objects.equals(preferencesId, CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS.toString())) {
             savedProgress = preferences.getInt(preferencesId, CursorMovementConfig.InitialRawValue.HOLD_TIME_MS);
+        } else if (Objects.equals(preferencesId, CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS.toString())) {
+            savedProgress = preferences.getInt(preferencesId, CursorMovementConfig.InitialRawValue.DWELL_TIME_MS);
+        } else if (Objects.equals(preferencesId, CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS.toString())) {
+            savedProgress = preferences.getInt(preferencesId, CursorMovementConfig.InitialRawValue.DWELL_RADIUS);
         } else {
             savedProgress = preferences.getInt(preferencesId, CursorMovementConfig.InitialRawValue.DEFAULT_SPEED);
         }
         seekBar.setProgress(savedProgress);
         seekBar.setOnSeekBarChangeListener(seekBarChange);
-        if (Objects.equals(preferencesId, CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS.toString())) {
-            int timeMsForShow = (int) (savedProgress * CursorMovementConfig.RawConfigMultiplier.HOLD_TIME_MS);
-            textView.setText(String.valueOf(timeMsForShow));
-        } else {
-            textView.setText(String.valueOf(savedProgress));
-        }
+        textView.setText(formatValue(preferencesId, savedProgress));
     }
 
     private void sendValueToService(String configName, int value) {
@@ -234,6 +272,22 @@ public class CursorSpeed extends AppCompatActivity {
                     newValue = currentValue - 1;
                     isFaster = false;
                     valueName = String.valueOf(CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS);
+                } else if (v.getId() == R.id.longerDwellTime) {
+                    newValue = seekBarDwellTime.getProgress() + 1;
+                    isFaster = true;
+                    valueName = String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS);
+                } else if (v.getId() == R.id.shorterDwellTime) {
+                    newValue = seekBarDwellTime.getProgress() - 1;
+                    isFaster = false;
+                    valueName = String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS);
+                } else if (v.getId() == R.id.largerDwellRadius) {
+                    newValue = seekBarDwellRadius.getProgress() + 1;
+                    isFaster = true;
+                    valueName = String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS);
+                } else if (v.getId() == R.id.smallerDwellRadius) {
+                    newValue = Math.max(1, seekBarDwellRadius.getProgress() - 1);
+                    isFaster = false;
+                    valueName = String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS);
                 }
                 if ((isFaster && newValue < 11) || (!isFaster && newValue > -1)) {
                     if (Objects.equals(valueName, CursorMovementConfig.CursorMovementConfigType.UP_SPEED.toString())) {
@@ -257,6 +311,12 @@ public class CursorSpeed extends AppCompatActivity {
                     } else if (Objects.equals(valueName, CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS.toString())) {
                         seekBarDelay.setProgress(newValue);
                         sendValueToService(valueName, newValue);
+                    } else if (Objects.equals(valueName, CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS.toString())) {
+                        seekBarDwellTime.setProgress(newValue);
+                        sendValueToService(valueName, newValue);
+                    } else if (Objects.equals(valueName, CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS.toString())) {
+                        seekBarDwellRadius.setProgress(newValue);
+                        sendValueToService(valueName, newValue);
                     }
                 }
             }
@@ -279,8 +339,14 @@ public class CursorSpeed extends AppCompatActivity {
                 } else if (seekBar.getId() == R.id.seekBarBlendshapes) {
                     textViewBlendshapes.setText(String.valueOf(progress));
                 } else if (seekBar.getId() == R.id.seekBarDelay) {
-                    int timeMsForShow = (int) (progress * CursorMovementConfig.RawConfigMultiplier.HOLD_TIME_MS);
-                    textViewDelay.setText(String.valueOf(timeMsForShow));
+                    textViewDelay.setText(formatValue(
+                        CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS.toString(), progress));
+                } else if (seekBar.getId() == R.id.seekBarDwellTime) {
+                    textViewDwellTime.setText(formatValue(
+                        CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS.toString(), progress));
+                } else if (seekBar.getId() == R.id.seekBarDwellRadius) {
+                    textViewDwellRadius.setText(formatValue(
+                        CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS.toString(), progress));
                 }
             }
 
@@ -310,6 +376,12 @@ public class CursorSpeed extends AppCompatActivity {
                 } else if (seekBar.getId() == R.id.seekBarDelay) {
                     sendValueToService(
                         String.valueOf(CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS), seekBar.getProgress());
+                } else if (seekBar.getId() == R.id.seekBarDwellTime) {
+                    sendValueToService(
+                        String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS), seekBar.getProgress());
+                } else if (seekBar.getId() == R.id.seekBarDwellRadius) {
+                    sendValueToService(
+                        String.valueOf(CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS), seekBar.getProgress());
                 }
             }
         };

@@ -35,7 +35,12 @@ class CursorMovementConfig {
 
     /** How long the hold duration will be dispatch. */
     HOLD_TIME_MS,
-    HOLD_RADIUS
+    HOLD_RADIUS,
+
+    /** Dwell click: hold the cursor still this long to tap. 0 turns dwell click off. */
+    DWELL_TIME_MS,
+    /** Dwell click: how far (px) the cursor may wander and still count as holding still. */
+    DWELL_RADIUS
   }
 
   private static final String TAG = "CursorMovementConfig";
@@ -52,6 +57,9 @@ class CursorMovementConfig {
     public static final int SMOOTH_POINTER = 1;
     public static final int HOLD_TIME_MS = 5;
     public static final int HOLD_RADIUS = 2;
+    /** Dwell click is off until the user turns it on. */
+    public static final int DWELL_TIME_MS = 0;
+    public static final int DWELL_RADIUS = 5;
 
     private InitialRawValue() {}
   }
@@ -66,6 +74,10 @@ class CursorMovementConfig {
     public static final float SMOOTH_BLENDSHAPES = 30.f;
     public static final float HOLD_TIME_MS = 200.f;
     public static final float HOLD_RADIUS = 50;
+    /** Slider 1..10 -> 0.25 s .. 2.5 s. */
+    public static final float DWELL_TIME_MS = 250.f;
+    /** Slider 1..10 -> 15 px .. 150 px. */
+    public static final float DWELL_RADIUS = 15.f;
 
     private RawConfigMultiplier() {}
   }
@@ -93,6 +105,8 @@ class CursorMovementConfig {
     rawValueMap.put(CursorMovementConfigType.SMOOTH_BLENDSHAPES, InitialRawValue.DEFAULT_SPEED);
     rawValueMap.put(CursorMovementConfigType.HOLD_TIME_MS, InitialRawValue.HOLD_TIME_MS);
     rawValueMap.put(CursorMovementConfigType.HOLD_RADIUS, InitialRawValue.HOLD_RADIUS);
+    rawValueMap.put(CursorMovementConfigType.DWELL_TIME_MS, InitialRawValue.DWELL_TIME_MS);
+    rawValueMap.put(CursorMovementConfigType.DWELL_RADIUS, InitialRawValue.DWELL_RADIUS);
   }
 
   /**
@@ -143,6 +157,12 @@ class CursorMovementConfig {
         break;
       case HOLD_RADIUS:
         multiplier = RawConfigMultiplier.HOLD_RADIUS;
+        break;
+      case DWELL_TIME_MS:
+        multiplier = RawConfigMultiplier.DWELL_TIME_MS;
+        break;
+      case DWELL_RADIUS:
+        multiplier = RawConfigMultiplier.DWELL_RADIUS;
         break;
       default:
         multiplier = 0.f;

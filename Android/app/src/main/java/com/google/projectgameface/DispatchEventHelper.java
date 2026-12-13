@@ -37,9 +37,24 @@ public class DispatchEventHelper {
       CursorController cursorController,
       ServiceUiManager serviceUiManager,
       BlendshapeEventTriggerConfig.EventType event) {
+    checkAndDispatchEvent(parentService, cursorController, serviceUiManager, event, null);
+  }
 
+  /**
+   * Like {@link #checkAndDispatchEvent(CursorAccessibilityService, CursorController,
+   * ServiceUiManager, BlendshapeEventTriggerConfig.EventType)}, but taps and swipes start at
+   * {@code positionOverride} instead of the current cursor position when it is not null (a
+   * triple blink taps where the cursor was when the first blink began).
+   */
+  public static void checkAndDispatchEvent(
+      CursorAccessibilityService parentService,
+      CursorController cursorController,
+      ServiceUiManager serviceUiManager,
+      BlendshapeEventTriggerConfig.EventType event,
+      int[] positionOverride) {
 
-    int[] cursorPosition = cursorController.getCursorPositionXY();
+    int[] cursorPosition =
+        (positionOverride != null) ? positionOverride : cursorController.getCursorPositionXY();
 
     int  eventOffsetX = 0;
     int eventOffsetY =0;
@@ -47,6 +62,11 @@ public class DispatchEventHelper {
 
     switch (event) {
       case CURSOR_TOUCH:
+        // A tap on our buttons (side menu, reel buttons) works them instead of reaching the app.
+        if (serviceUiManager.handleOverlayTap(cursorPosition)) {
+          serviceUiManager.drawTouchDot(cursorPosition);
+          break;
+        }
         parentService.dispatchGesture(
             CursorUtils.createClick(
                 cursorPosition[0] ,
@@ -56,7 +76,7 @@ public class DispatchEventHelper {
             /* callback= */ null,
             /* handler= */ null);
 
-        serviceUiManager.drawTouchDot(cursorController.getCursorPositionXY());
+        serviceUiManager.drawTouchDot(cursorPosition);
         break;
 
       case CURSOR_PAUSE:

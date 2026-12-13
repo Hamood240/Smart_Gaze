@@ -170,13 +170,32 @@ public class CursorController {
      * @return EventType that should be trigger. Will be {@link BlendshapeEventTriggerConfig.EventType#NONE} if no valid event.
      */
     public BlendshapeEventTriggerConfig.EventType createCursorEvent(float[] blendshapes) {
+        return createCursorEvent(blendshapes, false);
+    }
+
+    /**
+     * Like {@link #createCursorEvent(float[])}, and also returns the action bound to
+     * {@link BlendshapeEventTriggerConfig.Blendshape#TRIPLE_BLINK} when
+     * {@code tripleBlinkCompleted} is true.
+     */
+    public BlendshapeEventTriggerConfig.EventType createCursorEvent(
+        float[] blendshapes, boolean tripleBlinkCompleted) {
+        if (tripleBlinkCompleted) {
+            BlendshapeEventTriggerConfig.EventType tripleBlinkEvent = getTripleBlinkEvent();
+            if (tripleBlinkEvent != BlendshapeEventTriggerConfig.EventType.NONE) {
+                return tripleBlinkEvent;
+            }
+        }
+
         // Loop over registered event-blendshape-threshold pairs.
         for (Map.Entry<BlendshapeEventTriggerConfig.EventType, BlendshapeEventTriggerConfig.BlendshapeAndThreshold> entry :
             blendshapeEventTriggerConfig.getAllConfig().entrySet()) {
             BlendshapeEventTriggerConfig.EventType eventType = entry.getKey();
             BlendshapeEventTriggerConfig.BlendshapeAndThreshold blendshapeAndThreshold = entry.getValue();
 
-            if (blendshapeAndThreshold.shape() == BlendshapeEventTriggerConfig.Blendshape.NONE) {
+            if (blendshapeAndThreshold.shape() == BlendshapeEventTriggerConfig.Blendshape.NONE
+                || blendshapeAndThreshold.shape() == BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK) {
+                // TRIPLE_BLINK is not a single score; it is handled above.
                 continue;
             }
             if (blendshapeEventTriggeredTracker.get(eventType) == null) {
@@ -227,6 +246,25 @@ public class CursorController {
 
         // No action.
         return BlendshapeEventTriggerConfig.EventType.NONE;
+    }
+
+    /** The action bound to the triple blink, or NONE when the triple blink is not used. */
+    public BlendshapeEventTriggerConfig.EventType getTripleBlinkEvent() {
+        for (Map.Entry<BlendshapeEventTriggerConfig.EventType, BlendshapeEventTriggerConfig.BlendshapeAndThreshold> entry :
+            blendshapeEventTriggerConfig.getAllConfig().entrySet()) {
+            if (entry.getValue().shape() == BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK) {
+                return entry.getKey();
+            }
+        }
+        return BlendshapeEventTriggerConfig.EventType.NONE;
+    }
+
+    /** Eye-blink score (0..1) that counts as "eyes closed" for the triple blink. */
+    public float getTripleBlinkThreshold() {
+        BlendshapeEventTriggerConfig.EventType event = getTripleBlinkEvent();
+        BlendshapeEventTriggerConfig.BlendshapeAndThreshold config =
+            blendshapeEventTriggerConfig.getAllConfig().get(event);
+        return (config != null) ? config.threshold() : BlinkSequenceDetector.DEFAULT_CLOSE_THRESHOLD;
     }
 
     /**

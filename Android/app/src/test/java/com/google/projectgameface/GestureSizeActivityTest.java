@@ -102,8 +102,12 @@ public class GestureSizeActivityTest {
     SeekBar gestureSizeBar = activityGestureSize.findViewById(R.id.gestureSizeSeekBar);
     int gestureSizeBarValue = gestureSizeBar.getProgress();
     activityGestureSize.findViewById(R.id.doneBtn).performClick();
-    activityGestureSize.saveGestureSelect(
-        action, action + "_size", selectedGesture, gestureSizeBarValue * 10);
+    // saveGestureSelect() no longer exists; writeBindingConfig() is what the Done button calls.
+    BlendshapeEventTriggerConfig.writeBindingConfig(
+        ApplicationProvider.getApplicationContext(),
+        BlendshapeEventTriggerConfig.Blendshape.ROLL_LOWER_MOUTH,
+        BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH,
+        gestureSizeBarValue * 10);
     int savedTouchGestureSize = preferences.getInt(action + "_size", 0);
 
     assertEquals(savedTouchGestureSize, 30);

@@ -16,12 +16,12 @@
 -->
 
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:packageNames=""
     android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFlags="flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
     android:accessibilityFeedbackType="feedbackAllMask"
     android:notificationTimeout="100"
     android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
     android:isAccessibilityTool="true"
     android:settingsActivity="com.example.android.accessibility.ServiceSettingsActivity"
     />

@@ -19,6 +19,7 @@ package com.google.projectgameface;
 
 import android.Manifest;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -53,6 +54,18 @@ public class MainActivity extends AppCompatActivity {
     private SharedPreferences preferences;
     private boolean isServiceBound = false;
     private boolean keep = true;
+
+    /** Listens for the service's on/off state; must be unregistered when this screen goes. */
+    private BroadcastReceiver toggleStateReceiver;
+
+    /**
+     * True while the switch is being moved to match the service's state, so the change is
+     * not mistaken for the user tapping it.
+     */
+    private boolean isSyncingSwitchFromService = false;
+
+    /** The permission dialog on screen, if any; only one is shown at a time. */
+    private AlertDialog permissionDialog;
 
 
 
@@ -113,25 +126,27 @@ public class MainActivity extends AppCompatActivity {
         checkIfServiceEnabled();
 
         // Receive service state message and force toggle the switch accordingly
-        BroadcastReceiver toggleStateReceiver = new BroadcastReceiver() {
+        toggleStateReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
                 Log.i(TAG, "toggleStateReceiver onReceive");
-                if (intent.getAction().equals("SERVICE_STATE")) {
-                    int stateIndex = intent.getIntExtra("state", CursorAccessibilityService.ServiceState.DISABLE.ordinal());
-                    switch (CursorAccessibilityService.ServiceState.values()[stateIndex]) {
-                        case ENABLE:
-                            gameFaceToggleSwitch.setChecked(true);
-                        case PAUSE:
-                            gameFaceToggleSwitch.setChecked(true);
-                        case GLOBAL_STICK:
-                            gameFaceToggleSwitch.setChecked(true);
-                            break;
-                        case DISABLE:
-                            gameFaceToggleSwitch.setChecked(false);
-                            break;
-                    }
+                if (!"SERVICE_STATE".equals(intent.getAction()) || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                int stateIndex = intent.getIntExtra("state", CursorAccessibilityService.ServiceState.DISABLE.ordinal());
+                CursorAccessibilityService.ServiceState[] states = CursorAccessibilityService.ServiceState.values();
+                if (stateIndex < 0 || stateIndex >= states.length) {
+                    Log.w(TAG, "Ignoring unknown service state " + stateIndex);
+                    return;
+                }
+                boolean serviceOn = states[stateIndex] != CursorAccessibilityService.ServiceState.DISABLE;
 
+                // Only mirror the service's state here: this is not the user tapping the switch.
+                isSyncingSwitchFromService = true;
+                try {
+                    gameFaceToggleSwitch.setChecked(serviceOn);
+                } finally {
+                    isSyncingSwitchFromService = false;
                 }
             }
 
@@ -141,8 +156,17 @@ public class MainActivity extends AppCompatActivity {
 
         // Toggle switch interaction.
         gameFaceToggleSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isSyncingSwitchFromService) {
+                return;
+            }
             if(!checkAccessibilityPermission()){
-                gameFaceToggleSwitch.setChecked(false);
+                // Turning the switch back off is not a user action either.
+                isSyncingSwitchFromService = true;
+                try {
+                    gameFaceToggleSwitch.setChecked(false);
+                } finally {
+                    isSyncingSwitchFromService = false;
+                }
                 CameraDialog();
             }
             else if(isChecked){
@@ -205,12 +229,45 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onDestroy() {
+        // A receiver left registered keeps this dead screen reacting to service messages,
+        // which used to try to show a dialog on it and crash the app.
+        if (toggleStateReceiver != null) {
+            try {
+                unregisterReceiver(toggleStateReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // Not registered.
+            }
+            toggleStateReceiver = null;
+        }
+        if (permissionDialog != null && permissionDialog.isShowing()) {
+            permissionDialog.dismiss();
+        }
+        permissionDialog = null;
+        super.onDestroy();
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
 
     }
 
+    /**
+     * Whether a permission dialog may be shown now: never on a screen that is closing or gone
+     * (Android throws BadTokenException and the app crashes), and never on top of another one.
+     */
+    private boolean canShowPermissionDialog() {
+        if (isFinishing() || isDestroyed()) {
+            return false;
+        }
+        return permissionDialog == null || !permissionDialog.isShowing();
+    }
+
     private void CameraDialog() {
+        if (!canShowPermissionDialog()) {
+            return;
+        }
         // Check Camera Permission
         if(!checkCameraPermission()){
             AlertDialog.Builder builder = new AlertDialog.Builder(this);
@@ -235,6 +292,7 @@ public class MainActivity extends AppCompatActivity {
                 negativeButton.setTextColor(getResources().getColor(R.color.blue));
             });
             alertDialog.setCanceledOnTouchOutside(false);
+            permissionDialog = alertDialog;
             alertDialog.show();
             Button positiveButton = alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
             positiveButton.setTransformationMethod(null);
@@ -246,6 +304,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void AccessibilityDialog(){
+        if (!canShowPermissionDialog()) {
+            return;
+        }
         // Check Accessibility Permission
         if(!checkAccessibilityPermission()){
             AlertDialog.Builder builder = new AlertDialog.Builder(this);
@@ -270,6 +331,7 @@ public class MainActivity extends AppCompatActivity {
                 negativeButton.setTextColor(getResources().getColor(R.color.blue));
             });
             alertDialog.setCanceledOnTouchOutside(false);
+            permissionDialog = alertDialog;
             alertDialog.show();
             Button positiveButton = alertDialog.getButton(DialogInterface.BUTTON_POSITIVE);
             positiveButton.setTransformationMethod(null);
@@ -333,13 +395,8 @@ public class MainActivity extends AppCompatActivity {
 
     public boolean checkAccessibilityPermission() {
         int enabled = 0;
-        final String gamefaceServiceName = this.getPackageName()
-            + "/"
-            + this.getPackageName()
-            + "."
-            + CursorAccessibilityService.class.getSimpleName();
-
-        Log.i(TAG, "GameFace service name: "+gamefaceServiceName);
+        final ComponentName gamefaceService =
+            new ComponentName(this, CursorAccessibilityService.class);
 
         try {
             enabled = Settings.Secure.getInt(
@@ -360,8 +417,11 @@ public class MainActivity extends AppCompatActivity {
             if (allAccessibilityServices != null) {
                 splitter.setString(allAccessibilityServices);
                 while (splitter.hasNext()) {
-                    String accessibilityService = splitter.next();
-                    if (accessibilityService.equalsIgnoreCase(gamefaceServiceName)) {
+                    // Compare as component names: the setting may hold the long form
+                    // ("pkg/pkg.Cls") or the short one ("pkg/.Cls").
+                    ComponentName accessibilityService =
+                        ComponentName.unflattenFromString(splitter.next());
+                    if (gamefaceService.equals(accessibilityService)) {
                         return true;
                     }
                 }

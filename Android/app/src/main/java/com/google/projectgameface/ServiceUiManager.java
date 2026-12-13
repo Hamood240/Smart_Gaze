@@ -81,6 +81,15 @@ public class ServiceUiManager {
 
   public FullScreenCanvas fullScreenCanvas;
 
+  /** Hamburger menu on the screen edge with Home, Back and other {@link SideMenuAction}s. */
+  public SideMenuOverlay sideMenu;
+
+  /** Up / down buttons shown while a reel feed is open. */
+  public ReelScrollOverlay reelButtons;
+
+  /** Whether the app in front is showing a reel feed (see {@link ReelScreenWatcher}). */
+  private boolean onReelScreen = false;
+
   /** Debug view that show preprocess frame time and MediaPipe frame time. */
   public CameraBoxOverlay cameraBoxOverlay;
 
@@ -155,6 +164,11 @@ public class ServiceUiManager {
     createFloatingCursor();
     createCameraBox();
     createFullScreenCanvas();
+    sideMenu = new SideMenuOverlay(context, windowManager);
+    // Every window the menu adds goes on top, so lift the canvas and cursor above it again.
+    sideMenu.setOnWindowAdded(this::raisePointerWindows);
+    reelButtons = new ReelScrollOverlay(context, windowManager);
+    reelButtons.setOnWindowAdded(this::raisePointerWindows);
     fitCameraBoxToScreen();
   }
 
@@ -424,6 +438,9 @@ public class ServiceUiManager {
     fitCameraBoxToScreen();
 
     showCameraBox();
+    // Below the canvas and cursor, so the cursor and dwell ring stay visible over it.
+    sideMenu.show(screenSize.x, screenSize.y);
+    updateReelButtons();
     showFullscreenCanvas();
     showCursor();
     maximizeCameraBox();
@@ -433,6 +450,87 @@ public class ServiceUiManager {
     hideCameraBox();
     hideCursor();
     hideFullscreenCanvas();
+    sideMenu.hide();
+    updateReelButtons();
+  }
+
+  /** Show the side menu buttons (e.g. when leaving pause). */
+  public void showSideMenu() {
+    if (sideMenu.isShown()) {
+      return;
+    }
+    updateScreenInfo();
+    sideMenu.show(screenSize.x, screenSize.y);
+    updateReelButtons();
+  }
+
+  /** The app in front opened (true) or left (false) a reel feed. */
+  public void setOnReelScreen(boolean onReelScreen) {
+    this.onReelScreen = onReelScreen;
+    updateReelButtons();
+  }
+
+  /**
+   * The reel buttons are on screen while a reel feed is open and the face controls are in use
+   * (the side menu buttons are shown then: service on and not paused).
+   */
+  private void updateReelButtons() {
+    if (onReelScreen && sideMenu.isShown()) {
+      if (!reelButtons.isShown()) {
+        updateScreenInfo();
+        reelButtons.show(screenSize.x, screenSize.y);
+      }
+    } else {
+      reelButtons.hide();
+    }
+  }
+
+  /**
+   * Keep the canvas (dwell ring, touch dot) and cursor above the side menu windows: windows
+   * added later are drawn on top, so those two are re-added if they are on screen.
+   */
+  private void raisePointerWindows() {
+    if (fullScreenCanvasView.isAttachedToWindow()) {
+      hideFullscreenCanvas();
+      showFullscreenCanvas();
+    }
+    if (cursorView.isAttachedToWindow()) {
+      removeWindow(cursorView);
+      try {
+        windowManager.addView(cursorView, cursorLayoutParams);
+      } catch (RuntimeException e) {
+        Log.w(TAG, "windowManager failed to re-add cursorView: " + e.getMessage());
+      }
+    }
+  }
+
+  public void hideSideMenu() {
+    sideMenu.hide();
+    updateReelButtons();
+  }
+
+  /**
+   * A face-driven tap at the cursor position. Returns true if it landed on one of our buttons
+   * (side menu or reel buttons, which then handle it), so it must not be sent to the app.
+   */
+  public boolean handleOverlayTap(int[] cursorPositionXY) {
+    // While the Action menu is open it takes every tap, so the reel buttons are not reached.
+    return sideMenu.handleTap(cursorPositionXY[0], cursorPositionXY[1])
+        || reelButtons.handleTap(cursorPositionXY[0], cursorPositionXY[1]);
+  }
+
+  /** Highlight the button under the cursor. */
+  public void updateOverlayHover(int[] cursorPositionXY) {
+    sideMenu.updateHover(cursorPositionXY[0], cursorPositionXY[1]);
+    reelButtons.updateHover(cursorPositionXY[0], cursorPositionXY[1]);
+  }
+
+  private void removeWindow(View view) {
+    try {
+      windowManager.removeView(view);
+    } catch (RuntimeException e) {
+      Log.w(TAG, "windowManager failed to remove view, might not be attached.");
+    }
   }
 
   /** This enum represents the state of camera. */
@@ -664,13 +762,34 @@ public class ServiceUiManager {
           float height = preferences.getFloat("defaultHeight", 0);
           resizeCameraBox((int) width, (int) height);
 
-          playFlyCameraBoxAnimation((int) positionX, (int) positionY, 300);
+          playFlyCameraBoxAnimation(
+              cameraBoxXClearOfBackButton((int) positionX, (int) positionY), (int) positionY, 300);
           cameraBoxView.findViewById(R.id.popBtn).setVisibility(View.VISIBLE);
           cameraBoxView.findViewById(R.id.settingBtn).setVisibility(View.VISIBLE);
         }
       };
 
 
+
+  /**
+   * The camera box's x, moved right if needed so it does not sit under the Back button in the
+   * top-left corner (which would hide the camera box's own buttons).
+   */
+  private int cameraBoxXClearOfBackButton(int x, int y) {
+    int corner = SideMenuOverlay.cornerButtonSize(screenSize.x, screenSize.y);
+    if (y < corner) {
+      return Math.max(x, corner);
+    }
+    return x;
+  }
+
+  /** Draw (or with progress 0, hide) the dwell-click ring around the cursor. */
+  public void updateDwellRing(int[] cursorPositionXY, float progress) {
+    fullScreenCanvas.setDwellProgress(
+        cursorPositionXY[0] + avoidNavBarX,
+        cursorPositionXY[1] + avoidNavBarY,
+        progress);
+  }
 
   /** Draw small green dot where the touch event occur. */
   public void drawTouchDot(int[] cursorPositionXY) {
@@ -715,6 +834,7 @@ public class ServiceUiManager {
                 "savedFloatCamYNorm",
                 (float) cameraBoxLayoutParams.y / (float) screenSize.y)
                 * screenSize.y);
+    cameraBoxLayoutParams.x = cameraBoxXClearOfBackButton(cameraBoxLayoutParams.x, cameraBoxLayoutParams.y);
     try {
       windowManager.updateViewLayout(cameraBoxView, cameraBoxLayoutParams);
     } catch (RuntimeException e) {

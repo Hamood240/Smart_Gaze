@@ -20,6 +20,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -43,6 +44,13 @@ public class FullScreenCanvas extends View {
 
     private boolean isShowingTouch = false;
 
+    /** Dwell click ring around the cursor: radius in px, and 0..1 progress (0 = hidden). */
+    private static final float DWELL_RING_RADIUS = 45.f;
+    private final Paint dwellTrackPaint;
+    private final Paint dwellProgressPaint;
+    private final RectF dwellRingBounds = new RectF();
+    private float dwellProgress = 0.f;
+
     public FullScreenCanvas(Context context, AttributeSet attributeSet) {
         super(context, attributeSet);
         touchCirclePaint = new Paint();
@@ -57,6 +65,17 @@ public class FullScreenCanvas extends View {
         holdCirclePaint.setStyle(Paint.Style.STROKE);
         holdCirclePaint.setColor(Color.parseColor("#4285f4"));
         holdCirclePaint.setStrokeWidth(10);
+
+        dwellTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dwellTrackPaint.setStyle(Paint.Style.STROKE);
+        dwellTrackPaint.setStrokeWidth(8);
+        dwellTrackPaint.setColor(Color.parseColor("#554285f4"));
+
+        dwellProgressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dwellProgressPaint.setStyle(Paint.Style.STROKE);
+        dwellProgressPaint.setStrokeWidth(8);
+        dwellProgressPaint.setStrokeCap(Paint.Cap.ROUND);
+        dwellProgressPaint.setColor(Color.parseColor("#4285f4"));
     }
 
 
@@ -73,6 +92,24 @@ public class FullScreenCanvas extends View {
             canvas.drawLine(dragStartX, dragStartY, dragEndX, dragEndY, dragLinePaint);
             canvas.drawCircle(dragStartX, dragStartY, holdRadius, holdCirclePaint);
         }
+        if (dwellProgress > 0.f) {
+            canvas.drawOval(dwellRingBounds, dwellTrackPaint);
+            canvas.drawArc(dwellRingBounds, -90.f, 360.f * dwellProgress, false, dwellProgressPaint);
+        }
+    }
+
+    /**
+     * Show the dwell-click ring around (x, y) filled to {@code progress} (0..1); 0 hides it.
+     */
+    public void setDwellProgress(float x, float y, float progress) {
+        float clamped = Math.max(0.f, Math.min(1.f, progress));
+        if (clamped == 0.f && dwellProgress == 0.f) {
+            return;
+        }
+        dwellProgress = clamped;
+        dwellRingBounds.set(
+            x - DWELL_RING_RADIUS, y - DWELL_RING_RADIUS, x + DWELL_RING_RADIUS, y + DWELL_RING_RADIUS);
+        invalidate();
     }
 
     public void drawTouchCircle(float x, float y) {

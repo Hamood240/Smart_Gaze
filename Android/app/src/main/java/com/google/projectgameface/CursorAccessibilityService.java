@@ -103,11 +103,23 @@ public class CursorAccessibilityService extends AccessibilityService implements 
 
     private ServiceState serviceState = ServiceState.DISABLE;
 
+    /** Tells the UI when a reel feed (Shorts, Reels, TikTok) opens or closes. */
+    private ReelScreenWatcher reelScreenWatcher;
+
     /** The setting app may request the float blendshape score. */
     private String requestedScoreBlendshapeName = "";
 
     /** Should we send blendshape score to front-end or not. */
     private boolean shouldSendScore = false;
+
+    /** A face result older than this is "lost": dwell must not tap a cursor frozen by that. */
+    private static final long FACE_FRESH_MS = 300;
+
+    private final DwellClickDetector dwellClickDetector = new DwellClickDetector();
+
+    /** Cursor position when the current triple-blink sequence began (where it will tap). */
+    private long tripleBlinkAnchorSequenceId = -1;
+    private int[] tripleBlinkAnchor = null;
 
     @SuppressLint({"UnspecifiedRegisterReceiverFlag", "ObsoleteSdkInt"})
     private void defineAndRegisterBroadcastMessageReceivers() {
@@ -235,6 +247,8 @@ public class CursorAccessibilityService extends AccessibilityService implements 
 
         cursorController = new CursorController(this);
         serviceUiManager = new ServiceUiManager(this, windowManager);
+        // Show the reel up/down buttons while a reel feed is open in the app in front.
+        reelScreenWatcher = new ReelScreenWatcher(this, serviceUiManager::setOnReelScreen);
 
         screenSize = new Point();
         windowManager.getDefaultDisplay().getRealSize(screenSize);
@@ -290,6 +304,7 @@ public class CursorAccessibilityService extends AccessibilityService implements 
                 if (facelandmarkerHelper == null) {
                     // Back-off.
                     tickFunctionHandler.postDelayed(this, CursorAccessibilityService.UI_UPDATE);
+                    return;
                 }
 
                 switch (serviceState) {
@@ -317,8 +332,11 @@ public class CursorAccessibilityService extends AccessibilityService implements 
                         serviceUiManager.updateCursorImagePositionOnScreen(
                             cursorController.getCursorPositionXY()
                             );
+                        serviceUiManager.updateOverlayHover(cursorController.getCursorPositionXY());
 
+                        updateTripleBlinkState();
                         dispatchEvent();
+                        updateDwellClick();
 
                         serviceUiManager.drawHeadCenter(
                             facelandmarkerHelper.getHeadCoordXY(),
@@ -334,7 +352,9 @@ public class CursorAccessibilityService extends AccessibilityService implements 
                     case PAUSE:
                         // In PAUSE state user cannot move cursor
                         // but still can perform some event from face gesture.
+                        updateTripleBlinkState();
                         dispatchEvent();
+                        updateDwellClick();
 
                         serviceUiManager.drawHeadCenter(
                             facelandmarkerHelper.getHeadCoordXY(),
@@ -393,7 +413,16 @@ public class CursorAccessibilityService extends AccessibilityService implements 
             BlendshapeEventTriggerConfig.Blendshape enumValue =
                 BlendshapeEventTriggerConfig.Blendshape.valueOf(requestedScoreBlendshapeName);
 
-            float score = facelandmarkerHelper.getBlendshapes()[enumValue.value];
+            float[] blendshapes = facelandmarkerHelper.getBlendshapes();
+            float score;
+            if (enumValue == BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK) {
+                // Show the eye-blink score, which the triple-blink sensitivity applies to.
+                score = BlinkSequenceDetector.blinkScore(blendshapes);
+            } else if (enumValue.value >= 0 && enumValue.value < blendshapes.length) {
+                score = blendshapes[enumValue.value];
+            } else {
+                return;
+            }
             Intent intent = new Intent(requestedScoreBlendshapeName);
             intent.putExtra("score", score);
             sendBroadcast(intent);
@@ -429,12 +458,15 @@ public class CursorAccessibilityService extends AccessibilityService implements 
                 // Already enable, goto pause mode.
                 serviceState = ServiceState.PAUSE;
                 serviceUiManager.hideCursor();
+                // The menu cannot be used without the cursor.
+                serviceUiManager.hideSideMenu();
                 break;
 
             case PAUSE:
                 // In pause mode, enable it.
                 serviceState = ServiceState.ENABLE;
                 serviceUiManager.showCursor();
+                serviceUiManager.showSideMenu();
                 break;
             default:
         }
@@ -515,6 +547,12 @@ public class CursorAccessibilityService extends AccessibilityService implements 
                 serviceUiManager.hideAllWindows();
                 serviceUiManager.setCameraBoxDraggable(true);
 
+                // Drop any half-done triple blink (the detector resets itself on its own
+                // thread once disabled) or dwell.
+                facelandmarkerHelper.blinkSequenceDetector.setEnabled(false);
+                dwellClickDetector.reset();
+                serviceUiManager.updateDwellRing(cursorController.getCursorPositionXY(), 0.f);
+
                 // stop the service functions.
                 facelandmarkerHelper.pauseThread();
                 imageAnalyzer.clearAnalyzer();
@@ -561,10 +599,44 @@ public class CursorAccessibilityService extends AccessibilityService implements 
 
     /** Function for perform {@link BlendshapeEventTriggerConfig.EventType} actions. */
     private void dispatchEvent() {
+        // A triple blink that finished since the last tick (each one is reported once).
+        long completedTripleBlink = facelandmarkerHelper.blinkSequenceDetector.pollCompletedSequence();
+        boolean tripleBlinkCompleted = completedTripleBlink >= 0;
+
+        // A triple blink on the side menu always works the menu, whatever action (if any) the
+        // triple blink is bound to elsewhere.
+        if (tripleBlinkCompleted && serviceState != ServiceState.PAUSE) {
+            int[] blinkPosition =
+                (completedTripleBlink == tripleBlinkAnchorSequenceId && tripleBlinkAnchor != null)
+                    ? tripleBlinkAnchor
+                    : cursorController.getCursorPositionXY();
+            if (serviceUiManager.handleOverlayTap(blinkPosition)) {
+                serviceUiManager.drawTouchDot(blinkPosition);
+                int[] cursor = cursorController.getCursorPositionXY();
+                dwellClickDetector.noteExternalClick(cursor[0], cursor[1], SystemClock.uptimeMillis());
+                return;
+            }
+        }
+
         // Check what event to dispatch.
         BlendshapeEventTriggerConfig.EventType event =
-            cursorController.createCursorEvent(facelandmarkerHelper.getBlendshapes());
+            cursorController.createCursorEvent(
+                facelandmarkerHelper.getBlendshapes(), tripleBlinkCompleted);
 
+        // A triple blink acts where the cursor was when the first blink began, so head drift
+        // during the blinks does not move the tap.
+        int[] positionOverride = null;
+        if (tripleBlinkCompleted
+            && completedTripleBlink == tripleBlinkAnchorSequenceId
+            && event == cursorController.getTripleBlinkEvent()) {
+            positionOverride = tripleBlinkAnchor;
+        }
+
+        if (event != BlendshapeEventTriggerConfig.EventType.NONE) {
+            // Any face-gesture action restarts dwell, so the same spot is not tapped twice.
+            int[] cursor = cursorController.getCursorPositionXY();
+            dwellClickDetector.noteExternalClick(cursor[0], cursor[1], SystemClock.uptimeMillis());
+        }
 
         switch (event) {
             case NONE:
@@ -588,7 +660,8 @@ public class CursorAccessibilityService extends AccessibilityService implements 
                     this,
                     cursorController,
                     serviceUiManager,
-                    event);
+                    event,
+                    positionOverride);
                 break;
 
             case PAUSE:
@@ -604,6 +677,61 @@ public class CursorAccessibilityService extends AccessibilityService implements 
                 break;
             default:
                 break;
+        }
+    }
+
+    /**
+     * Keeps the triple-blink detector in step with the user's settings, and remembers where
+     * the cursor was when a new blink sequence began.
+     */
+    private void updateTripleBlinkState() {
+        BlinkSequenceDetector detector = facelandmarkerHelper.blinkSequenceDetector;
+        // Needed when the triple blink is bound to an action, and always while the side menu
+        // is on screen (a triple blink on it opens it or picks an option).
+        detector.setEnabled(
+            cursorController.getTripleBlinkEvent() != BlendshapeEventTriggerConfig.EventType.NONE
+                || serviceUiManager.sideMenu.isShown());
+        detector.setCloseThreshold(cursorController.getTripleBlinkThreshold());
+
+        if (detector.isSequenceInProgress()) {
+            long sequenceId = detector.getCurrentSequenceId();
+            if (sequenceId != tripleBlinkAnchorSequenceId) {
+                tripleBlinkAnchorSequenceId = sequenceId;
+                tripleBlinkAnchor = cursorController.getCursorPositionXY();
+            }
+        }
+    }
+
+    /** Dwell click: tap when the cursor has been held still for the dwell time. */
+    private void updateDwellClick() {
+        long nowMs = SystemClock.uptimeMillis();
+        int[] cursor = cursorController.getCursorPositionXY();
+        boolean active =
+            serviceState == ServiceState.ENABLE
+                && facelandmarkerHelper.hasFreshFace(nowMs, FACE_FRESH_MS)
+                && !cursorController.isDragging;
+        boolean paused = facelandmarkerHelper.blinkSequenceDetector.isSequenceInProgress();
+
+        DwellClickDetector.Update update =
+            dwellClickDetector.update(
+                cursor[0],
+                cursor[1],
+                nowMs,
+                (long) cursorController.cursorMovementConfig.get(
+                    CursorMovementConfig.CursorMovementConfigType.DWELL_TIME_MS),
+                cursorController.cursorMovementConfig.get(
+                    CursorMovementConfig.CursorMovementConfigType.DWELL_RADIUS),
+                active,
+                paused);
+
+        serviceUiManager.updateDwellRing(cursor, update.progress);
+        if (update.fire) {
+            Log.i(TAG, "Dwell click at " + cursor[0] + "," + cursor[1]);
+            DispatchEventHelper.checkAndDispatchEvent(
+                this,
+                cursorController,
+                serviceUiManager,
+                BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH);
         }
     }
 
@@ -655,10 +783,25 @@ public class CursorAccessibilityService extends AccessibilityService implements 
     }
 
     @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) {}
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (reelScreenWatcher != null) {
+            reelScreenWatcher.onAccessibilityEvent(event);
+        }
+    }
 
     @Override
     public void onInterrupt() {}
+
+    /** {@code adb shell dumpsys activity service com.google.projectgameface/.CursorAccessibilityService} */
+    @Override
+    protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {
+        writer.println("Service state: " + serviceState);
+        writer.println("Side menu shown: " + (serviceUiManager != null && serviceUiManager.sideMenu.isShown()));
+        writer.println("Reel buttons shown: " + (serviceUiManager != null && serviceUiManager.reelButtons.isShown()));
+        if (reelScreenWatcher != null) {
+            reelScreenWatcher.dump(writer);
+        }
+    }
 
     @NonNull
     @Override

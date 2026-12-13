@@ -98,7 +98,18 @@ public class GestureSizeActivity extends AppCompatActivity {
         scorePreview(true, selectedGesture.toString());
 
         SeekBar gestureSizeSeekBar = findViewById(R.id.gestureSizeSeekBar);
-        thresholdInUi = preferences.getInt(pageEventType +"_size", seekBarDefaultValue * 10);
+        boolean isTripleBlink = selectedGesture == BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK;
+        int savedGestureIndex = preferences.getInt(pageEventType.toString(), -1);
+        boolean savedGestureIsSame =
+            savedGestureIndex == BlendshapeEventTriggerConfig.BLENDSHAPE_FROM_ORDER_IN_UI.indexOf(selectedGesture);
+        // The eye-blink score needs a higher default than other expressions; a size saved for
+        // a different expression does not carry over to it.
+        int defaultThreshold = isTripleBlink
+            ? BlendshapeEventTriggerConfig.TRIPLE_BLINK_DEFAULT_THRESHOLD_IN_UI
+            : seekBarDefaultValue * 10;
+        thresholdInUi = (isTripleBlink && !savedGestureIsSame)
+            ? defaultThreshold
+            : preferences.getInt(pageEventType +"_size", defaultThreshold);
         thresholdInUi = MathUtils.clamp(thresholdInUi, SEEK_BAR_LOW_CLIP, SEEK_BAR_HIGH_CLIP);
         gestureSizeSeekBar.setMax(SEEK_BAR_MAXIMUM_VALUE);
         gestureSizeSeekBar.setMin(SEEK_BAR_MINIMUM_VALUE);
@@ -107,7 +118,12 @@ public class GestureSizeActivity extends AppCompatActivity {
         TextView targetGesture = findViewById(R.id.targetGesture);
 
         String beautifyBlendshapeName = BlendshapeEventTriggerConfig.BEAUTIFY_BLENDSHAPE_NAME.get(selectedGesture);
-        targetGesture.setText("Perform \""+beautifyBlendshapeName+"\"");
+        if (isTripleBlink) {
+            // The bar shows how closed both eyes are; three quick closures make one action.
+            targetGesture.setText("Close both eyes: the bar should pass the line");
+        } else {
+            targetGesture.setText("Perform \""+beautifyBlendshapeName+"\"");
+        }
 
 
         stateReceiver = new BroadcastReceiver() {
@@ -292,6 +308,21 @@ public class GestureSizeActivity extends AppCompatActivity {
 
         }
         restorePreviousServiceState();
+    }
+
+    @Override
+    protected void onDestroy() {
+        // stateReceiver was never unregistered, so closed copies of this screen kept
+        // listening for service messages.
+        if (stateReceiver != null) {
+            try {
+                unregisterReceiver(stateReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // Not registered (e.g. the screen closed itself in onCreate).
+            }
+            stateReceiver = null;
+        }
+        super.onDestroy();
     }
 
 
