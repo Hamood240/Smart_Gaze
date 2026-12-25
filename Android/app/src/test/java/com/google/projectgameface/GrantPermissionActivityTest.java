@@ -57,7 +57,7 @@ public class GrantPermissionActivityTest {
 
         GrantPermissionActivity grantPermissionActivityResume = Robolectric.buildActivity(GrantPermissionActivity.class, mockIntent).create().start().resume().get();
         String description = grantPermissionActivityResume.getDescriptionTextViewValue();
-        String actual = "Change permissions in your device’s \napp settings. Give GameFace access to \nCamera.";
+        String actual = "Smart Gaze needs the front camera to follow your head and face. Allow camera access in your phone's app settings.";
 
         assertEquals(actual, description);
     }
@@ -69,7 +69,7 @@ public class GrantPermissionActivityTest {
 
         GrantPermissionActivity grantPermissionActivityResume = Robolectric.buildActivity(GrantPermissionActivity.class, mockIntent).create().start().resume().get();
         String description = grantPermissionActivityResume.getDescriptionTextViewValue();
-        String actual = "Change permissions in your device’s \napp settings. Give GameFace access to \nAccessibility.";
+        String actual = "Smart Gaze needs accessibility access to move the cursor and tap for you. Turn it on in your phone's Accessibility settings.";
 
         assertEquals(actual, description);
     }

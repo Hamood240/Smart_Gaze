@@ -19,9 +19,11 @@ package com.google.projectgameface;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.graphics.PixelFormat;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.Handler;
@@ -42,13 +44,13 @@ import android.widget.TextView;
  *
  * <ul>
  *   <li>Top-left corner: Back button (one step back).
- *   <li>Bottom-left corner: hamburger button, which opens the Action menu.
- *   <li>Action menu: centred panel over a dimmed screen, with a title, previous/next page and
- *       close buttons, and a 3 x 3 grid of {@link SideMenuAction} tiles.
+ *   <li>Bottom-left corner: menu button, which opens the Action menu.
+ *   <li>Action menu: a centred card over a dimmed screen with every {@link SideMenuAction} tile
+ *       (3 per row), and a round close button under it.
  * </ul>
  *
- * <p>All sizes are measured from a reference screenshot of a 720 px wide screen and scaled to
- * this screen's width, so it looks the same on every phone.
+ * <p>All sizes are given for a 720 px wide reference screen and scaled to this screen's width,
+ * so it looks the same on every phone.
  *
  * <p>Face-driven taps (triple blink, dwell, face gestures) are checked against it with {@link
  * #handleTap} before they reach the app underneath, so it works the same on every phone. A
@@ -61,36 +63,36 @@ public class SideMenuOverlay {
   private static final float REF_SCREEN_WIDTH = 720f;
 
   // Sizes in reference px.
-  private static final float CORNER_BUTTON = 83;
-  private static final float PANEL_WIDTH = 664;
-  private static final float PANEL_PADDING_X = 21;
-  private static final float PANEL_PADDING_Y = 20;
-  private static final float PANEL_RADIUS = 24;
-  private static final float GAP = 14;
-  private static final float HEADER_HEIGHT = 93;
-  private static final float HEADER_BUTTON_WIDTH = 92;
-  private static final float CELL_RADIUS = 12;
-  private static final float TILE_WIDTH = 198;
-  private static final float TILE_HEIGHT = 182;
-  private static final float TILE_ICON_WIDTH = 111;
-  private static final float TILE_ICON_HEIGHT = 95;
-  private static final float TILE_ICON_TOP = 25;
-  private static final float TILE_LABEL_GAP = 14;
-  private static final float TEXT_SIZE = 24;
-  private static final float CHEVRON_WIDTH = 18;
-  private static final float CHEVRON_HEIGHT = 30;
-  private static final float CLOSE_ICON = 35;
+  private static final float CORNER_BUTTON = 116;
+  /**
+   * Gap between the corner button's edge and its round pebble, as a share of the button (the
+   * corner_*.xml drawings are 83 wide with the pebble 8.5 in).
+   */
+  private static final float CORNER_PEBBLE_INSET_SHARE = 8.5f / 83f;
+  /** Once the hold on a corner button has started, how far the cursor may drift off it. */
+  private static final float STAY_SLOP = 30;
+  private static final float PANEL_PADDING = 24;
+  private static final float PANEL_RADIUS = 44;
+  private static final float GAP = 16;
+  private static final float TILE_SIZE = 200;
+  private static final float TILE_RADIUS = 32;
+  private static final float TILE_ICON = 96;
+  private static final float TILE_LABEL_GAP = 16;
+  private static final float TEXT_SIZE = 25;
+  private static final float CLOSE_SIZE = 84;
+  private static final float CLOSE_GAP = 28;
   private static final float HOVER_STROKE = 4;
   private static final int COLUMNS = 3;
 
-  // Colours sampled from the reference.
-  private static final int COLOR_SCRIM = 0x80000000;
-  private static final int COLOR_PANEL = 0xFFEFEDF2;
+  /** Screen dim behind the menu: the ink colour at 55%. */
+  private static final int COLOR_SCRIM = 0x8C1D2A2C;
+  private static final int COLOR_PANEL = 0xFFF5F3EE;
   private static final int COLOR_CELL = 0xFFFFFFFF;
-  private static final int COLOR_CELL_DISABLED = 0xFFE3E1E6;
-  private static final int COLOR_TEXT = 0xFF000000;
+  private static final int COLOR_TEXT = 0xFF1D2A2C;
   /** Outline on the button the cursor is over. */
-  private static final int COLOR_HOVER = 0xFF1A73E8;
+  private static final int COLOR_HOVER = 0xFF3D6F6A;
+  /** Fill of a tile while the cursor is over it. */
+  private static final int COLOR_HOVER_FILL = 0xFFEEF4F2;
 
   /** How far outside a button (reference px) a cursor tap still counts. */
   private static final float TAP_SLOP = 12;
@@ -103,7 +105,7 @@ public class SideMenuOverlay {
   private final AccessibilityService service;
   private final WindowManager windowManager;
   private final SideMenuController controller =
-      new SideMenuController(SideMenuAction.values());
+      new SideMenuController(SideMenuAction.available());
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable autoClose = () -> setOpen(false);
 
@@ -120,12 +122,15 @@ public class SideMenuOverlay {
   private FrameLayout menuRoot;
   private LinearLayout panel;
   private View closeButton;
-  private View prevButton;
-  private View nextButton;
   private View[] tileViews = new View[0];
 
   private boolean menuAttached = false;
   private View hoveredView;
+
+  /** Holding the cursor on Back or the menu button presses it. */
+  private final ButtonDwellTimer cornerDwell = new ButtonDwellTimer();
+  /** The corner button the hold is on, or null. */
+  private View dwellButton;
 
   public SideMenuOverlay(Context context, WindowManager windowManager) {
     this.context = context;
@@ -155,7 +160,7 @@ public class SideMenuOverlay {
     int corner = px(CORNER_BUTTON);
     backButton = createCornerButton(R.drawable.corner_back, "Back");
     backButton.setOnClickListener(v -> goBack());
-    menuButton = createCornerButton(R.drawable.corner_menu, "Action menu");
+    menuButton = createCornerButton(R.drawable.corner_menu, "Open action menu");
     menuButton.setOnClickListener(v -> setOpen(true));
 
     addWindow(backButton, windowParams(corner, corner, 0, 0));
@@ -171,6 +176,8 @@ public class SideMenuOverlay {
       return;
     }
     clearHover();
+    cornerDwell.reset();
+    dwellButton = null;
     removeWindow(backButton);
     removeWindow(menuButton);
     shown = false;
@@ -178,6 +185,11 @@ public class SideMenuOverlay {
 
   public boolean isShown() {
     return shown;
+  }
+
+  /** Whether the Action menu panel is open (it then takes every face tap). */
+  public boolean isMenuOpen() {
+    return shown && controller.isOpen();
   }
 
   /**
@@ -190,9 +202,8 @@ public class SideMenuOverlay {
       return false;
     }
     boolean wasOpen = controller.isOpen();
-    int pageBefore = controller.getPage();
     SideMenuController.TapResult result = controller.onTap(x, y, currentLayout(), px(TAP_SLOP));
-    syncWithController(wasOpen, pageBefore);
+    syncWithController(wasOpen);
     if (result.goBack) {
       goBack();
     }
@@ -200,6 +211,55 @@ public class SideMenuOverlay {
       perform(result.action);
     }
     return result.consumed;
+  }
+
+  /**
+   * Runs the hold-to-press timer of the Back and menu buttons; call every tick. When the cursor
+   * has stayed on one for {@link ButtonDwellTimer#BUTTON_DWELL_MS} it is pressed: Back goes
+   * back, the menu button opens the menu. Press once per visit: move off and back on to press
+   * again.
+   *
+   * @param active Whether holding counts now (face visible, service on).
+   */
+  public ButtonDwellTimer.State updateDwell(float x, float y, long nowMs, boolean active) {
+    View button = shown && !controller.isOpen() ? cornerButtonAt(x, y) : null;
+    dwellButton = button;
+    ButtonDwellTimer.State state =
+        cornerDwell.update(button, nowMs, ButtonDwellTimer.BUTTON_DWELL_MS, active);
+    if (state.fire) {
+      SideMenuController.TapResult result =
+          controller.onCornerDwell(
+              button == backButton
+                  ? SideMenuController.Target.BACK_BUTTON
+                  : SideMenuController.Target.MENU_BUTTON);
+      syncWithController(false);
+      if (result.goBack) {
+        goBack();
+      }
+    }
+    return state;
+  }
+
+  /**
+   * The corner button under (x, y). Once a hold has started, the cursor stays "on" that button
+   * up to {@link #STAY_SLOP} outside it, so a little shake does not restart the timer.
+   */
+  private View cornerButtonAt(float x, float y) {
+    if (dwellButton != null) {
+      SideMenuController.Bounds bounds = boundsOf(dwellButton);
+      if (bounds != null && bounds.contains(x, y, px(STAY_SLOP))) {
+        return dwellButton;
+      }
+    }
+    SideMenuController.Hit hit = controller.findTarget(x, y, currentLayout(), px(TAP_SLOP));
+    switch (hit.target) {
+      case BACK_BUTTON:
+        return backButton;
+      case MENU_BUTTON:
+        return menuButton;
+      default:
+        return null;
+    }
   }
 
   /** Outline whichever button the cursor at (x, y) is over. */
@@ -234,10 +294,6 @@ public class SideMenuOverlay {
         return menuButton;
       case CLOSE:
         return closeButton;
-      case PREV_PAGE:
-        return controller.canGoToPreviousPage() ? prevButton : null;
-      case NEXT_PAGE:
-        return controller.canGoToNextPage() ? nextButton : null;
       case ITEM:
         return hit.index < tileViews.length ? tileViews[hit.index] : null;
       default:
@@ -246,24 +302,21 @@ public class SideMenuOverlay {
   }
 
   // ---------------------------------------------------------------------------------------
-  // Opening, closing and paging.
+  // Opening and closing.
 
   private void setOpen(boolean open) {
     boolean wasOpen = controller.isOpen();
-    int pageBefore = controller.getPage();
     controller.setOpen(open);
-    syncWithController(wasOpen, pageBefore);
+    syncWithController(wasOpen);
   }
 
   /** Make the windows match the controller after it changed. */
-  private void syncWithController(boolean wasOpen, int pageBefore) {
+  private void syncWithController(boolean wasOpen) {
     boolean open = controller.isOpen();
     if (open && !wasOpen) {
       openMenuWindow();
     } else if (!open && wasOpen) {
       closeMenuWindow();
-    } else if (open && controller.getPage() != pageBefore) {
-      rebuildPanel();
     }
   }
 
@@ -285,7 +338,7 @@ public class SideMenuOverlay {
     // A finger tap on the dimmed screen closes the menu.
     menuRoot.setOnClickListener(v -> setOpen(false));
     rebuildPanel();
-    // The hamburger is not shown while the menu is open.
+    // The menu button is not shown while the menu is open.
     menuButton.setVisibility(View.INVISIBLE);
     addWindow(menuRoot, windowParams(screenWidth, screenHeight, 0, 0));
     menuAttached = true;
@@ -303,8 +356,6 @@ public class SideMenuOverlay {
     menuRoot = null;
     panel = null;
     closeButton = null;
-    prevButton = null;
-    nextButton = null;
     tileViews = new View[0];
     if (menuButton != null) {
       menuButton.setVisibility(View.VISIBLE);
@@ -335,12 +386,14 @@ public class SideMenuOverlay {
     button.setScaleType(ImageView.ScaleType.FIT_XY);
     button.setContentDescription(description);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      button.setForeground(hoverOutline(px(14)));
+      // The ring hugs the round pebble drawn inside the square window.
+      int inset = Math.round(px(CORNER_BUTTON) * CORNER_PEBBLE_INSET_SHARE);
+      button.setForeground(hoverRing(inset - px(HOVER_STROKE) / 2));
     }
     return button;
   }
 
-  /** (Re)build the panel for the current page. */
+  /** Build the menu: a card with every tile, and a round close button under it. */
   private void rebuildPanel() {
     if (menuRoot == null) {
       return;
@@ -348,16 +401,21 @@ public class SideMenuOverlay {
     clearHover();
     menuRoot.removeAllViews();
 
+    // Holds the card and the close button; not clickable, so a tap between them reaches the
+    // dimmed screen and closes the menu.
+    LinearLayout column = new LinearLayout(context);
+    column.setOrientation(LinearLayout.VERTICAL);
+    column.setGravity(Gravity.CENTER_HORIZONTAL);
+
     panel = new LinearLayout(context);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setBackground(roundRect(COLOR_PANEL, px(PANEL_RADIUS)));
-    panel.setPadding(px(PANEL_PADDING_X), px(PANEL_PADDING_Y), px(PANEL_PADDING_X), px(PANEL_PADDING_Y));
-    // Taps on the panel itself must not reach the dimmed screen (which closes the menu).
+    int pad = px(PANEL_PADDING);
+    panel.setPadding(pad, pad, pad, pad);
+    // Taps on the card itself must not reach the dimmed screen (which closes the menu).
     panel.setClickable(true);
 
-    panel.addView(createHeader());
-
-    SideMenuAction[] actions = controller.getActionsOnPage();
+    SideMenuAction[] actions = controller.getActions();
     tileViews = new View[actions.length];
     LinearLayout row = null;
     for (int i = 0; i < actions.length; i++) {
@@ -365,85 +423,55 @@ public class SideMenuOverlay {
         row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowParams =
-            new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(TILE_HEIGHT));
-        rowParams.topMargin = px(GAP);
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowParams.topMargin = (i == 0) ? 0 : px(GAP);
         panel.addView(row, rowParams);
       }
       View tile = createTile(actions[i]);
       LinearLayout.LayoutParams tileParams =
-          new LinearLayout.LayoutParams(px(TILE_WIDTH), px(TILE_HEIGHT));
+          new LinearLayout.LayoutParams(px(TILE_SIZE), px(TILE_SIZE));
       tileParams.leftMargin = (i % COLUMNS == 0) ? 0 : px(GAP);
       row.addView(tile, tileParams);
       tileViews[i] = tile;
     }
+    column.addView(
+        panel,
+        new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-    FrameLayout.LayoutParams panelParams =
-        new FrameLayout.LayoutParams(px(PANEL_WIDTH), FrameLayout.LayoutParams.WRAP_CONTENT);
-    panelParams.gravity = Gravity.CENTER;
-    menuRoot.addView(panel, panelParams);
-  }
-
-  private View createHeader() {
-    LinearLayout header = new LinearLayout(context);
-    header.setOrientation(LinearLayout.HORIZONTAL);
-    header.setLayoutParams(
-        new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(HEADER_HEIGHT)));
-
-    TextView title = new TextView(context);
-    title.setText("Action menu");
-    title.setTextColor(COLOR_TEXT);
-    title.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(TEXT_SIZE));
-    title.setGravity(Gravity.CENTER);
-    title.setBackground(roundRect(COLOR_CELL, px(CELL_RADIUS)));
-    // The title takes whatever width the three buttons leave.
-    header.addView(title, new LinearLayout.LayoutParams(0, px(HEADER_HEIGHT), 1f));
-
-    prevButton = createHeaderButton(R.drawable.action_menu_prev, "Previous page",
-        CHEVRON_WIDTH, CHEVRON_HEIGHT, controller.canGoToPreviousPage());
-    prevButton.setOnClickListener(v -> changePage(-1));
-    nextButton = createHeaderButton(R.drawable.action_menu_next, "Next page",
-        CHEVRON_WIDTH, CHEVRON_HEIGHT, controller.canGoToNextPage());
-    nextButton.setOnClickListener(v -> changePage(+1));
-    closeButton = createHeaderButton(R.drawable.action_menu_close, "Close",
-        CLOSE_ICON, CLOSE_ICON, true);
-    closeButton.setOnClickListener(v -> setOpen(false));
-
-    for (View button : new View[] {prevButton, nextButton, closeButton}) {
-      LinearLayout.LayoutParams params =
-          new LinearLayout.LayoutParams(px(HEADER_BUTTON_WIDTH), px(HEADER_HEIGHT));
-      params.leftMargin = px(GAP);
-      header.addView(button, params);
+    ImageView close = new ImageView(context);
+    close.setImageResource(R.drawable.action_menu_close);
+    close.setScaleType(ImageView.ScaleType.FIT_XY);
+    close.setContentDescription("Close menu");
+    close.setOnClickListener(v -> setOpen(false));
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      close.setForeground(hoverRing(0));
     }
-    return header;
-  }
+    LinearLayout.LayoutParams closeParams =
+        new LinearLayout.LayoutParams(px(CLOSE_SIZE), px(CLOSE_SIZE));
+    closeParams.topMargin = px(CLOSE_GAP);
+    column.addView(close, closeParams);
+    closeButton = close;
 
-  private void changePage(int delta) {
-    int pageBefore = controller.getPage();
-    if (controller.changePage(delta)) {
-      syncWithController(true, pageBefore);
-    }
-  }
+    FrameLayout.LayoutParams columnParams =
+        new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+    columnParams.gravity = Gravity.CENTER;
+    menuRoot.addView(column, columnParams);
 
-  private View createHeaderButton(
-      int iconRes, String description, float iconWidth, float iconHeight, boolean enabled) {
-    ImageView button = new ImageView(context);
-    button.setImageResource(iconRes);
-    button.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    int padX = Math.round((px(HEADER_BUTTON_WIDTH) - px(iconWidth)) / 2f);
-    int padY = Math.round((px(HEADER_HEIGHT) - px(iconHeight)) / 2f);
-    button.setPadding(padX, padY, padX, padY);
-    button.setContentDescription(description);
-    button.setEnabled(enabled);
-    button.setBackground(
-        enabled ? hoverable(COLOR_CELL, px(CELL_RADIUS)) : roundRect(COLOR_CELL_DISABLED, px(CELL_RADIUS)));
-    return button;
+    // A short, quiet entrance.
+    column.setAlpha(0f);
+    column.setScaleX(0.96f);
+    column.setScaleY(0.96f);
+    column.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start();
   }
 
   private View createTile(SideMenuAction action) {
     LinearLayout tile = new LinearLayout(context);
     tile.setOrientation(LinearLayout.VERTICAL);
-    tile.setGravity(Gravity.CENTER_HORIZONTAL);
-    tile.setBackground(hoverable(COLOR_CELL, px(CELL_RADIUS)));
+    tile.setGravity(Gravity.CENTER);
+    tile.setBackground(hoverable(COLOR_CELL, px(TILE_RADIUS)));
     tile.setContentDescription(action.label);
     tile.setOnClickListener(v -> {
       setOpen(false);
@@ -453,15 +481,13 @@ public class SideMenuOverlay {
     ImageView icon = new ImageView(context);
     icon.setImageResource(action.iconRes);
     icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    LinearLayout.LayoutParams iconParams =
-        new LinearLayout.LayoutParams(px(TILE_ICON_WIDTH), px(TILE_ICON_HEIGHT));
-    iconParams.topMargin = px(TILE_ICON_TOP);
-    tile.addView(icon, iconParams);
+    tile.addView(icon, new LinearLayout.LayoutParams(px(TILE_ICON), px(TILE_ICON)));
 
     TextView label = new TextView(context);
     label.setText(action.label);
     label.setTextColor(COLOR_TEXT);
     label.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(TEXT_SIZE));
+    label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     label.setIncludeFontPadding(false);
     label.setGravity(Gravity.CENTER_HORIZONTAL);
     LinearLayout.LayoutParams labelParams =
@@ -479,9 +505,9 @@ public class SideMenuOverlay {
     return drawable;
   }
 
-  /** White cell that gets a blue outline while the cursor is over it ("selected"). */
+  /** White tile that turns pale teal with a teal outline while the cursor is over it. */
   private Drawable hoverable(int color, float radius) {
-    GradientDrawable hovered = roundRect(color, radius);
+    GradientDrawable hovered = roundRect(COLOR_HOVER_FILL, radius);
     hovered.setStroke(px(HOVER_STROKE), COLOR_HOVER);
     StateListDrawable states = new StateListDrawable();
     states.addState(new int[] {android.R.attr.state_selected}, hovered);
@@ -489,14 +515,15 @@ public class SideMenuOverlay {
     return states;
   }
 
-  /** Transparent, with a blue outline while selected; drawn over the corner buttons. */
-  private Drawable hoverOutline(float radius) {
-    GradientDrawable hovered = new GradientDrawable();
-    hovered.setColor(0x00000000);
-    hovered.setCornerRadius(radius);
-    hovered.setStroke(px(HOVER_STROKE), COLOR_HOVER);
+  /** Nothing, or a teal ring while selected; drawn over the round buttons. */
+  private Drawable hoverRing(int inset) {
+    GradientDrawable ring = new GradientDrawable();
+    ring.setShape(GradientDrawable.OVAL);
+    ring.setColor(0x00000000);
+    ring.setStroke(px(HOVER_STROKE), COLOR_HOVER);
     StateListDrawable states = new StateListDrawable();
-    states.addState(new int[] {android.R.attr.state_selected}, hovered);
+    states.addState(
+        new int[] {android.R.attr.state_selected}, new InsetDrawable(ring, Math.max(0, inset)));
     states.addState(new int[] {}, new ColorDrawable(0x00000000));
     return states;
   }
@@ -559,8 +586,6 @@ public class SideMenuOverlay {
     if (menuAttached) {
       layout.panel = boundsOf(panel);
       layout.close = boundsOf(closeButton);
-      layout.prevPage = boundsOf(prevButton);
-      layout.nextPage = boundsOf(nextButton);
       layout.items = new SideMenuController.Bounds[tileViews.length];
       for (int i = 0; i < tileViews.length; i++) {
         layout.items[i] = boundsOf(tileViews[i]);

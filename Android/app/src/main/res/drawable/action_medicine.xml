@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Medicine tile icon: a capsule. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M0,32a32,32 0,1 0,64 0a32,32 0,1 0,-64 0z" android:fillColor="#DFEAE7" />
+    <group android:rotation="-45" android:pivotX="32" android:pivotY="32">
+        <path android:pathData="M32,26.5h7.5a5.5,5.5 0,0 1,0 11H32z" android:fillColor="#C9A66B" />
+        <path android:pathData="M24.5,26.5h15a5.5,5.5 0,0 1,0 11h-15a5.5,5.5 0,0 1,0 -11z" android:strokeColor="#3D6F6A" android:strokeWidth="3" />
+        <path android:pathData="M32,26.5V37.5" android:strokeColor="#3D6F6A" android:strokeWidth="2.4" />
+    </group>
+</vector>

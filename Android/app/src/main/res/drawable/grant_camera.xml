@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Smart Gaze needs the camera: the eye connects to a camera. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="208dp"
+    android:height="122dp"
+    android:viewportWidth="208"
+    android:viewportHeight="122">
+    <path
+        android:pathData="M18,61C27,45.5 38,40 52,40C66,40 77,45.5 86,61C77,76.5 66,82 52,82C38,82 27,76.5 18,61Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="@color/sg_primary"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M41,61a11,11 0,1 0,22 0a11,11 0,1 0,-22 0z" android:fillColor="@color/sg_primary" />
+    <path android:pathData="M53.6,56.4a2.8,2.8 0,1 0,5.6 0a2.8,2.8 0,1 0,-5.6 0z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M95.5,61a1.8,1.8 0,1 0,3.6 0a1.8,1.8 0,1 0,-3.6 0z M104.2,61a1.8,1.8 0,1 0,3.6 0a1.8,1.8 0,1 0,-3.6 0z" android:fillColor="@color/sg_primary" android:fillAlpha="0.5" />
+    <path android:pathData="M110,61a40,40 0,1 0,80 0a40,40 0,1 0,-80 0z" android:fillColor="@color/sg_primary_soft" />
+    <path
+        android:pathData="M134,49H140.5L144,44H156L159.5,49H166A5,5 0,0 1,171 54V75A5,5 0,0 1,166 80H134A5,5 0,0 1,129 75V54A5,5 0,0 1,134 49Z"
+        android:strokeColor="@color/sg_primary"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M142,64a8,8 0,1 0,16 0a8,8 0,1 0,-16 0z"
+        android:strokeColor="@color/sg_primary"
+        android:strokeWidth="3"
+        android:fillColor="@android:color/transparent" />
+</vector>

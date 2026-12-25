@@ -17,19 +17,16 @@
 package com.google.projectgameface;
 
 
-import android.accessibilityservice.AccessibilityService;
-
-
+/** Carries out the actions the face gestures ask for. */
 public class DispatchEventHelper {
-  /** Duration for swipe action. Should be fast enough to change page in launcher app. */
-  private static final int SWIPE_DURATION_MS = 100;
-  private static final int DRAG_DURATION_MS = 250;
+  /** How long a tap lasts. */
+  private static final int TAP_DURATION_MS = 250;
 
   /**
    * Helper function to check the event type and dispatch the events desired location.
-   * @param parentService Need for calling {@link AccessibilityService#dispatchGesture}.
+   * @param parentService Needed for {@code dispatchGesture}.
    * @param cursorController Some event need cursor control.
-   * @param serviceUiManager For drawing drag line on canvas.
+   * @param serviceUiManager For our own buttons and the touch dot.
    * @param event Event to dispatch.
    */
   public static void checkAndDispatchEvent(
@@ -42,7 +39,7 @@ public class DispatchEventHelper {
 
   /**
    * Like {@link #checkAndDispatchEvent(CursorAccessibilityService, CursorController,
-   * ServiceUiManager, BlendshapeEventTriggerConfig.EventType)}, but taps and swipes start at
+   * ServiceUiManager, BlendshapeEventTriggerConfig.EventType)}, but taps land at
    * {@code positionOverride} instead of the current cursor position when it is not null (a
    * triple blink taps where the cursor was when the first blink began).
    */
@@ -56,10 +53,6 @@ public class DispatchEventHelper {
     int[] cursorPosition =
         (positionOverride != null) ? positionOverride : cursorController.getCursorPositionXY();
 
-    int  eventOffsetX = 0;
-    int eventOffsetY =0;
-
-
     switch (event) {
       case CURSOR_TOUCH:
         // A tap on our buttons (side menu, reel buttons) works them instead of reaching the app.
@@ -69,164 +62,21 @@ public class DispatchEventHelper {
         }
         parentService.dispatchGesture(
             CursorUtils.createClick(
-                cursorPosition[0] ,
-                cursorPosition[1] ,
+                cursorPosition[0],
+                cursorPosition[1],
                 /* startTime= */ 0,
-                /* duration= */ 250),
+                /* duration= */ TAP_DURATION_MS),
             /* callback= */ null,
             /* handler= */ null);
 
         serviceUiManager.drawTouchDot(cursorPosition);
         break;
 
-      case CURSOR_PAUSE:
-        parentService.togglePause();
-        break;
-
       case CURSOR_RESET:
         cursorController.resetCursorToCenter();
         break;
 
-      case SWIPE_LEFT:
-        parentService.dispatchGesture(
-            CursorUtils.createSwipe(
-                cursorPosition[0] + eventOffsetX,
-                cursorPosition[1] + eventOffsetY,
-                /* xOffset= */ -500,
-                /* yOffset= */ 0,
-                /* duration= */ SWIPE_DURATION_MS),
-            /* callback= */ null,
-            /* handler= */ null);
-        break;
-
-      case SWIPE_RIGHT:
-        parentService.dispatchGesture(
-            CursorUtils.createSwipe(
-                cursorPosition[0] + eventOffsetX,
-                cursorPosition[1] + eventOffsetY,
-                /* xOffset= */ 500,
-                /* yOffset= */ 0,
-                /* duration= */ SWIPE_DURATION_MS),
-            /* callback= */ null,
-            /* handler= */ null);
-        break;
-
-      case SWIPE_UP:
-        parentService.dispatchGesture(
-            CursorUtils.createSwipe(
-                cursorPosition[0] + eventOffsetX,
-                cursorPosition[1] + eventOffsetY,
-                /* xOffset= */ 0,
-                /* yOffset= */ -500,
-                /* duration= */ SWIPE_DURATION_MS),
-            /* callback= */ null,
-            /* handler= */ null);
-        break;
-
-      case SWIPE_DOWN:
-        parentService.dispatchGesture(
-            CursorUtils.createSwipe(
-                cursorPosition[0] + eventOffsetX,
-                cursorPosition[1] + eventOffsetY,
-                /* xOffset= */ 0,
-                /* yOffset= */ 500,
-                /* duration= */ SWIPE_DURATION_MS),
-            /* callback= */ null,
-            /* handler= */ null);
-        break;
-
-      case DRAG_TOGGLE:
-        dispatchDragOrHold(parentService, cursorController, serviceUiManager,
-            eventOffsetX, eventOffsetY);
-        break;
-
-      case HOME:
-        parentService.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
-        break;
-
-      case BACK:
-        parentService.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-        break;
-
-      case SHOW_NOTIFICATION:
-        parentService.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS);
-        break;
-
-      case SHOW_APPS:
-        parentService.performGlobalAction(AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS);
-        break;
       default:
-    }
-  }
-
-  private static void dispatchDragOrHold(
-      CursorAccessibilityService parentService,
-      CursorController cursorController,
-      ServiceUiManager serviceUiManager,
-      int eventOffsetX, int eventOffsetY) {
-
-    int[] cursorPosition = cursorController.getCursorPositionXY();
-
-    // Register new drag action.
-    if (!cursorController.isDragging) {
-
-      cursorController.prepareDragStart(
-          cursorPosition[0] + eventOffsetX,
-          cursorPosition[1] + eventOffsetY);
-
-      serviceUiManager.fullScreenCanvas.setHoldRadius(
-          cursorController.cursorMovementConfig.get(CursorMovementConfig.CursorMovementConfigType.HOLD_RADIUS));
-
-      serviceUiManager.setDragLineStart(
-          cursorPosition[0], cursorPosition[1]);
-
-    }
-    // Finish drag action.
-    else {
-      cursorController.prepareDragEnd(
-          cursorPosition[0] + eventOffsetX,
-          cursorPosition[1] + eventOffsetY);
-      serviceUiManager.fullScreenCanvas.clearDragLine();
-
-      // Cursor path distance.
-      float xOffset = cursorController.dragEndX - cursorController.dragStartX;
-      float yOffset = cursorController.dragEndY - cursorController.dragStartY;
-
-      // Is action finished inside defined circle or not.
-      boolean isFinishedInside =
-          (Math.abs(xOffset)
-              < cursorController.cursorMovementConfig.get(CursorMovementConfig.CursorMovementConfigType.HOLD_RADIUS))
-              && (Math.abs(yOffset)
-              < cursorController.cursorMovementConfig.get(
-              CursorMovementConfig.CursorMovementConfigType.HOLD_RADIUS));
-
-      // If finished inside a circle, trigger HOLD action.
-      if (isFinishedInside) {
-        // Dispatch HOLD event.
-        parentService.dispatchGesture(
-            CursorUtils.createClick(
-                cursorController.dragStartX,
-                cursorController.dragStartY,
-                0,
-                (long)
-                    cursorController.cursorMovementConfig.get(
-                        CursorMovementConfig.CursorMovementConfigType.HOLD_TIME_MS)),
-            /* callback= */ null,
-            /* handler= */ null);
-
-      }
-      // Trigger normal DRAG action.
-      else {
-        parentService.dispatchGesture(
-            CursorUtils.createSwipe(
-                cursorController.dragStartX,
-                cursorController.dragStartY,
-                xOffset,
-                yOffset,
-                /* duration= */ DRAG_DURATION_MS),
-            /* callback= */ null,
-            /* handler= */ null);
-      }
     }
   }
 }

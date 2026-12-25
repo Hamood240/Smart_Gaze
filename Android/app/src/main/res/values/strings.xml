@@ -15,34 +15,9 @@
 -->
 
 <resources>
-    <string name="app_name">GameFace</string>
+    <string name="app_name">Smart Gaze</string>
+    <string name="accessibility_service_description">Smart Gaze lets you control your phone hands-free: move your head to steer a cursor, blink three times to tap, and hold the cursor on a button to press it.</string>
 
-
-
-    <string-array name="event_type_description_keys">
-        <item>CURSOR_TOUCH</item>
-        <item>HOME</item>
-        <item>BACK</item>
-        <item>SHOW_NOTIFICATION</item>
-        <item>CURSOR_PAUSE</item>
-        <item>CURSOR_RESET</item>
-        <item>DRAG_TOGGLE</item>
-        <item>SHOW_APPS</item>
-    </string-array>
-
-
-
-    <string-array name="event_type_description_keys_values">
-        <item>Choose a facial gesture that will select items on your phone, like apps, text, buttons, and more</item>
-        <item>Choose a facial gesture that will open your phone’s home screen</item>
-        <item>Choose a facial gesture that will go back to the last screen</item>
-        <item>Choose a facial gesture that will open your notifications</item>
-        <item>Choose a facial gesture that will pause or unpause your cursor</item>
-        <item>Choose a facial gesture that will reset your cursor position</item>
-        <item>Choose a facial gesture that will touch \&amp; hold, otherwise known as a long press, on your phone</item>
-        <item>Choose a facial gesture that will open your all apps</item>
-
-    </string-array>
 
 
 

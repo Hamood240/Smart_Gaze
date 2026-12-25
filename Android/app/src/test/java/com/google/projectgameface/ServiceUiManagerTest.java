@@ -45,9 +45,9 @@ public class ServiceUiManagerTest {
     testUiServiceManager.minimizeCameraBox();
     Assert.assertEquals(testUiServiceManager.cameraBoxState, ServiceUiManager.CameraBoxState.MINIMIZE);
 
-    // 4. (When camera box is minimized) UI should show pause icon when pause .
-    testUiServiceManager.updateStatusIcon(true, false);
-    Assert.assertEquals(testUiServiceManager.currentIconState, ServiceUiManager.FloatIconState.PAUSE_ICON);
+    // 4. (When camera box is minimized) UI should show the no-face icon when no face is seen.
+    testUiServiceManager.updateStatusIcon(false);
+    Assert.assertEquals(testUiServiceManager.currentIconState, ServiceUiManager.FloatIconState.NO_FACE_ICON);
 
     // 5. Try resize camera box.
     int newWidth = 123;

@@ -46,9 +46,17 @@
 
         <Button
             android:id="@+id/settingBtn"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_margin="4dp"
+            android:background="@drawable/sg_round_icon_btn"
+            android:contentDescription="Open Smart Gaze settings"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
             android:text="⚙"
+            android:textColor="@color/sg_primary"
+            android:textSize="17sp"
             android:translationZ="92dp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pain tile icon: a pained face. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M0,32a32,32 0,1 0,64 0a32,32 0,1 0,-64 0z" android:fillColor="#DFEAE7" />
+    <path android:pathData="M20,32a12,12 0,1 0,24 0a12,12 0,1 0,-24 0z" android:strokeColor="#3D6F6A" android:strokeWidth="3" />
+    <path android:pathData="M25.5,28.5L28.5,30M38.5,28.5L35.5,30" android:strokeColor="#3D6F6A" android:strokeWidth="2.6" android:strokeLineCap="round" />
+    <path android:pathData="M27,38.5c1.4,-2 3,-3 5,-3s3.6,1 5,3" android:strokeColor="#3D6F6A" android:strokeWidth="2.6" android:strokeLineCap="round" />
+</vector>

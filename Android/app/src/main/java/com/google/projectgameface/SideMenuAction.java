@@ -17,21 +17,57 @@
 package com.google.projectgameface;
 
 import android.accessibilityservice.AccessibilityService;
+import android.os.Build;
 
 /**
- * The tiles in the Action menu, in grid order (left to right, top to bottom, 9 per page).
+ * The tiles in the Action menu, in grid order (left to right, top to bottom, 3 per row).
  *
- * <p>To add a tile: add an entry here with its label, its icon and what it does. The menu
- * builds its grid and pages from this list, so nothing else needs to change. (Back is not
- * here: it has its own button in the top-left corner of the screen.)
+ * <p>To add a tile: add an entry here with its label, its icon and what it does. A tile made
+ * with a message texts that message to the saved contact ({@link CareContact}). The menu builds
+ * its grid from this list, so nothing else needs to change. (Back is not here: it has its own
+ * button in the top-left corner of the screen.) Tiles a phone cannot do return false from
+ * {@link #isAvailable()} and are left out.
  */
 public enum SideMenuAction {
+  /** Rings the saved contact. */
+  CALL("Call", R.drawable.action_call) {
+    @Override
+    public void perform(AccessibilityService service) {
+      CareContact.call(service);
+    }
+  },
+
+  HELP("Help", R.drawable.action_help, "I need help. Please come now."),
+  PAIN("Pain", R.drawable.action_pain, "I am in pain. Please come."),
+  WATER("Water", R.drawable.action_water, "I need water, please."),
+  FOOD("Food", R.drawable.action_food, "I am hungry. I need food, please."),
+  WASHROOM("Washroom", R.drawable.action_washroom, "I need to use the washroom. Please come."),
+  MEDICINE("Medicine", R.drawable.action_medicine, "I need my medicine, please."),
+
   HOME("Home", R.drawable.action_home) {
     @Override
     public void perform(AccessibilityService service) {
       service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
     }
+  },
+
+  /** Turns the screen off and locks the phone (Android 9+). */
+  LOCK_SCREEN("Lock screen", R.drawable.action_lock) {
+    @Override
+    public boolean isAvailable() {
+      return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P;
+    }
+
+    @Override
+    public void perform(AccessibilityService service) {
+      if (isAvailable()) {
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN);
+      }
+    }
   };
+
+  /** Put in front of every message, so the contact knows where it came from. */
+  public static final String MESSAGE_PREFIX = "Smart Gaze: ";
 
   /** Text under the tile icon. */
   public final String label;
@@ -39,11 +75,39 @@ public enum SideMenuAction {
   /** Tile icon. */
   public final int iconRes;
 
+  /** For a message tile, the text sent to the saved contact (with the prefix); else null. */
+  public final String message;
+
   SideMenuAction(String label, int iconRes) {
-    this.label = label;
-    this.iconRes = iconRes;
+    this(label, iconRes, null);
   }
 
-  /** Carries out the action. Called on the main thread. */
-  public abstract void perform(AccessibilityService service);
+  SideMenuAction(String label, int iconRes, String message) {
+    this.label = label;
+    this.iconRes = iconRes;
+    this.message = message == null ? null : MESSAGE_PREFIX + message;
+  }
+
+  /** Whether this phone can do it; tiles that cannot are not shown. */
+  public boolean isAvailable() {
+    return true;
+  }
+
+  /** Carries out the action. Called on the main thread. A message tile texts the contact. */
+  public void perform(AccessibilityService service) {
+    if (message != null) {
+      CareContact.sendSms(service, message);
+    }
+  }
+
+  /** The tiles this phone can do, in grid order. */
+  public static SideMenuAction[] available() {
+    java.util.List<SideMenuAction> list = new java.util.ArrayList<>();
+    for (SideMenuAction action : values()) {
+      if (action.isAvailable()) {
+        list.add(action);
+      }
+    }
+    return list.toArray(new SideMenuAction[0]);
+  }
 }

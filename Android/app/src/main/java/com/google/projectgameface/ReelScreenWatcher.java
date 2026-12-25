@@ -17,6 +17,9 @@
 package com.google.projectgameface;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,12 +30,15 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
  * Watches the app in front and reports when a reel feed opens or closes (see {@link
- * ReelScreenDetector}). Fed with the service's accessibility events; main thread only.
+ * ReelScreenDetector}), and when the home screen (the launcher app) comes to the front or
+ * leaves. Fed with the service's accessibility events; main thread only.
  */
 public class ReelScreenWatcher {
   private static final String TAG = "ReelScreenWatcher";
@@ -42,12 +48,18 @@ public class ReelScreenWatcher {
 
   private final AccessibilityService service;
   private final Consumer<Boolean> onChange;
+  private final Consumer<Boolean> onHomeChange;
+  /** Packages of the home screen app(s); looked up when the watcher is made. */
+  private final Set<String> launcherPackages;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable check = this::check;
 
   private boolean checkScheduled = false;
   private long lastCheckTime = 0;
   private boolean onReelScreen = false;
+  private boolean onHomeScreen = false;
+  /** Package of the focused app window found by the last look, or null. */
+  private String focusedPackage = null;
 
   // For dump(): what the last look at the screen found.
   private int eventCount = 0;
@@ -55,10 +67,42 @@ public class ReelScreenWatcher {
   private String lastWindow = "none yet";
   private String lastError = "none";
 
-  /** @param onChange called with true when a reel feed opens and false when it closes. */
-  public ReelScreenWatcher(AccessibilityService service, Consumer<Boolean> onChange) {
+  /**
+   * @param onChange called with true when a reel feed opens and false when it closes.
+   * @param onHomeChange called with true when the home screen comes to the front and false
+   *     when it leaves.
+   */
+  public ReelScreenWatcher(
+      AccessibilityService service, Consumer<Boolean> onChange, Consumer<Boolean> onHomeChange) {
     this.service = service;
     this.onChange = onChange;
+    this.onHomeChange = onHomeChange;
+    this.launcherPackages = findLauncherPackages(service);
+    Log.i(TAG, "Home screen apps: " + launcherPackages);
+  }
+
+  /**
+   * The default home app, or every installed one if there is no default yet. Our own package
+   * is never one (the manifest has no HOME activity).
+   */
+  private static Set<String> findLauncherPackages(AccessibilityService service) {
+    Set<String> packages = new HashSet<>();
+    Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+    PackageManager pm = service.getPackageManager();
+    ResolveInfo preferred = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+    if (preferred != null
+        && preferred.activityInfo != null
+        // "android" is the chooser shown when no default home app is set.
+        && !"android".equals(preferred.activityInfo.packageName)) {
+      packages.add(preferred.activityInfo.packageName);
+      return packages;
+    }
+    for (ResolveInfo info : pm.queryIntentActivities(home, 0)) {
+      if (info.activityInfo != null) {
+        packages.add(info.activityInfo.packageName);
+      }
+    }
+    return packages;
   }
 
   public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -89,6 +133,7 @@ public class ReelScreenWatcher {
     handler.removeCallbacks(check);
     checkScheduled = false;
     onReelScreen = false;
+    onHomeScreen = false;
   }
 
   private void scheduleCheck() {
@@ -113,14 +158,22 @@ public class ReelScreenWatcher {
       lastError = e.toString();
       return;
     }
+    boolean home = focusedPackage != null && launcherPackages.contains(focusedPackage);
     if (now != onReelScreen) {
       onReelScreen = now;
       Log.i(TAG, "Reel screen " + (now ? "opened" : "closed"));
       onChange.accept(now);
     }
+    if (home != onHomeScreen) {
+      onHomeScreen = home;
+      Log.i(TAG, "Home screen " + (home ? "in front" : "left"));
+      onHomeChange.accept(home);
+    }
   }
 
+  /** Also sets {@link #focusedPackage}. */
   private boolean isReelScreenNow() {
+    focusedPackage = null;
     // The app window with input focus. Not "the active window": touching one of our own
     // buttons can make that window active, and the buttons would then hide themselves.
     AccessibilityWindowInfo appWindow = null;
@@ -139,7 +192,13 @@ public class ReelScreenWatcher {
       lastWindow = "focused app window has no content: " + appWindow.getTitle();
       return false;
     }
-    lastWindow = root.getPackageName() + " (" + appWindow.getTitle() + ")";
+    CharSequence rootPackage = root.getPackageName();
+    focusedPackage = rootPackage == null ? null : rootPackage.toString();
+    lastWindow = rootPackage + " (" + appWindow.getTitle() + ")";
+    if (focusedPackage != null && launcherPackages.contains(focusedPackage)) {
+      // The home screen is never a reel feed; no need to read through it.
+      return false;
+    }
     Rect windowBounds = new Rect();
     appWindow.getBoundsInScreen(windowBounds);
     return ReelScreenDetector.isReelScreen(new NodeScreen(root, windowBounds.height()));
@@ -149,6 +208,7 @@ public class ReelScreenWatcher {
   public void dump(PrintWriter writer) {
     writer.println("Reel screen watcher:");
     writer.println("  on reel screen: " + onReelScreen);
+    writer.println("  on home screen: " + onHomeScreen + " (home apps " + launcherPackages + ")");
     writer.println("  events: " + eventCount + ", checks: " + checkCount
         + ", last check " + (SystemClock.uptimeMillis() - lastCheckTime) + " ms ago");
     writer.println("  last app window: " + lastWindow);

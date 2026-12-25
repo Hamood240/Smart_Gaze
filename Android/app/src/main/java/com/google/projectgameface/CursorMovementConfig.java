@@ -29,18 +29,7 @@ class CursorMovementConfig {
     DOWN_SPEED,
     RIGHT_SPEED,
     LEFT_SPEED,
-    SMOOTH_POINTER,
-    /** Smooth down the blendshape value so it doesn't trigger by accident. */
-    SMOOTH_BLENDSHAPES,
-
-    /** How long the hold duration will be dispatch. */
-    HOLD_TIME_MS,
-    HOLD_RADIUS,
-
-    /** Dwell click: hold the cursor still this long to tap. 0 turns dwell click off. */
-    DWELL_TIME_MS,
-    /** Dwell click: how far (px) the cursor may wander and still count as holding still. */
-    DWELL_RADIUS
+    SMOOTH_POINTER
   }
 
   private static final String TAG = "CursorMovementConfig";
@@ -55,11 +44,6 @@ class CursorMovementConfig {
   public static final class InitialRawValue {
     public static final int DEFAULT_SPEED = 3;
     public static final int SMOOTH_POINTER = 1;
-    public static final int HOLD_TIME_MS = 5;
-    public static final int HOLD_RADIUS = 2;
-    /** Dwell click is off until the user turns it on. */
-    public static final int DWELL_TIME_MS = 0;
-    public static final int DWELL_RADIUS = 5;
 
     private InitialRawValue() {}
   }
@@ -71,13 +55,6 @@ class CursorMovementConfig {
     public static final float RIGHT_SPEED = 175.f;
     public static final float LEFT_SPEED = 175.f;
     public static final float SMOOTH_POINTER = 5.f;
-    public static final float SMOOTH_BLENDSHAPES = 30.f;
-    public static final float HOLD_TIME_MS = 200.f;
-    public static final float HOLD_RADIUS = 50;
-    /** Slider 1..10 -> 0.25 s .. 2.5 s. */
-    public static final float DWELL_TIME_MS = 250.f;
-    /** Slider 1..10 -> 15 px .. 150 px. */
-    public static final float DWELL_RADIUS = 15.f;
 
     private RawConfigMultiplier() {}
   }
@@ -96,17 +73,16 @@ class CursorMovementConfig {
 
     // Initialize default slider values.
     rawValueMap = new HashMap<>();
-    rawValueMap.put(CursorMovementConfigType.UP_SPEED, InitialRawValue.DEFAULT_SPEED);
-    rawValueMap.put(CursorMovementConfigType.DOWN_SPEED, InitialRawValue.DEFAULT_SPEED);
-    rawValueMap.put(CursorMovementConfigType.RIGHT_SPEED, InitialRawValue.DEFAULT_SPEED);
-    rawValueMap.put(CursorMovementConfigType.LEFT_SPEED, InitialRawValue.DEFAULT_SPEED);
+    for (CursorMovementConfigType type : CursorMovementConfigType.values()) {
+      rawValueMap.put(type, initialRawValue(type));
+    }
+  }
 
-    rawValueMap.put(CursorMovementConfigType.SMOOTH_POINTER, InitialRawValue.SMOOTH_POINTER);
-    rawValueMap.put(CursorMovementConfigType.SMOOTH_BLENDSHAPES, InitialRawValue.DEFAULT_SPEED);
-    rawValueMap.put(CursorMovementConfigType.HOLD_TIME_MS, InitialRawValue.HOLD_TIME_MS);
-    rawValueMap.put(CursorMovementConfigType.HOLD_RADIUS, InitialRawValue.HOLD_RADIUS);
-    rawValueMap.put(CursorMovementConfigType.DWELL_TIME_MS, InitialRawValue.DWELL_TIME_MS);
-    rawValueMap.put(CursorMovementConfigType.DWELL_RADIUS, InitialRawValue.DWELL_RADIUS);
+  /** Slider position a setting starts at before the user changes it. */
+  static int initialRawValue(CursorMovementConfigType type) {
+    return (type == CursorMovementConfigType.SMOOTH_POINTER)
+        ? InitialRawValue.SMOOTH_POINTER
+        : InitialRawValue.DEFAULT_SPEED;
   }
 
   /**
@@ -148,21 +124,6 @@ class CursorMovementConfig {
         break;
       case SMOOTH_POINTER:
         multiplier = RawConfigMultiplier.SMOOTH_POINTER;
-        break;
-      case SMOOTH_BLENDSHAPES:
-        multiplier = RawConfigMultiplier.SMOOTH_BLENDSHAPES;
-        break;
-      case HOLD_TIME_MS:
-        multiplier = RawConfigMultiplier.HOLD_TIME_MS;
-        break;
-      case HOLD_RADIUS:
-        multiplier = RawConfigMultiplier.HOLD_RADIUS;
-        break;
-      case DWELL_TIME_MS:
-        multiplier = RawConfigMultiplier.DWELL_TIME_MS;
-        break;
-      case DWELL_RADIUS:
-        multiplier = RawConfigMultiplier.DWELL_RADIUS;
         break;
       default:
         multiplier = 0.f;

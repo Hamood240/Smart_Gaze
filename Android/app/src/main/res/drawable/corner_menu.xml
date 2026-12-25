@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
  Copyright 2024 Google LLC
 
@@ -13,12 +14,13 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
-<!-- Corner hamburger button, drawn on an 83x83 grid measured from the reference:
-     white tile, grey square, three grey bars. -->
+<!-- Bottom-left button that opens the Action menu: a paper pebble with four tiles. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="83dp" android:height="83dp"
     android:viewportWidth="83" android:viewportHeight="83">
-    <path android:pathData="M15.25,1.25H67.75A14,14 0 0,1 81.75,15.25V67.75A14,14 0 0,1 67.75,81.75H15.25A14,14 0 0,1 1.25,67.75V15.25A14,14 0 0,1 15.25,1.25Z" android:fillColor="#FFFFFF" android:strokeColor="#8C8C8C" android:strokeWidth="2.5"/>
-    <path android:pathData="M15.5,15.5H68.5V68.5H15.5Z" android:fillColor="#00000000" android:strokeColor="#7F7F7F" android:strokeWidth="3"/>
-    <path android:pathData="M21,28.15H63V32.65H21ZM21,39.75H63V44.25H21ZM21,51.35H63V55.85H21Z" android:fillColor="#7F7F7F"/>
+    <!-- soft shadow, then a paper pebble with a faint teal ring -->
+    <path android:pathData="M7,43a34.5,34.5 0,1 0,69 0a34.5,34.5 0,1 0,-69 0z" android:fillColor="#000000" android:fillAlpha="0.16" />
+    <path android:pathData="M8.5,41.5a33,33 0,1 0,66 0a33,33 0,1 0,-66 0z" android:fillColor="#F5F3EE" android:strokeColor="#3D6F6A" android:strokeAlpha="0.35" android:strokeWidth="1.5" />
+    <path android:pathData="M33,30.5h4a2.5,2.5 0,0 1,2.5 2.5v4a2.5,2.5 0,0 1,-2.5 2.5h-4a2.5,2.5 0,0 1,-2.5 -2.5v-4a2.5,2.5 0,0 1,2.5 -2.5z M46,30.5h4a2.5,2.5 0,0 1,2.5 2.5v4a2.5,2.5 0,0 1,-2.5 2.5h-4a2.5,2.5 0,0 1,-2.5 -2.5v-4a2.5,2.5 0,0 1,2.5 -2.5z M33,43.5h4a2.5,2.5 0,0 1,2.5 2.5v4a2.5,2.5 0,0 1,-2.5 2.5h-4a2.5,2.5 0,0 1,-2.5 -2.5v-4a2.5,2.5 0,0 1,2.5 -2.5z" android:fillColor="#3D6F6A" />
+    <path android:pathData="M46,43.5h4a2.5,2.5 0,0 1,2.5 2.5v4a2.5,2.5 0,0 1,-2.5 2.5h-4a2.5,2.5 0,0 1,-2.5 -2.5v-4a2.5,2.5 0,0 1,2.5 -2.5z" android:fillColor="#C9A66B" />
 </vector>

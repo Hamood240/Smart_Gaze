@@ -79,8 +79,9 @@ public class GestureSizeActivity extends AppCompatActivity {
 
 
         BlendshapeEventTriggerConfig.EventType pageEventType = (BlendshapeEventTriggerConfig.EventType) getIntent().getSerializableExtra("eventType");
-        BlendshapeEventTriggerConfig.Blendshape selectedGesture = (BlendshapeEventTriggerConfig.Blendshape) getIntent().getSerializableExtra("selectedGesture");
-        if (selectedGesture == null || pageEventType == null)
+        BlendshapeEventTriggerConfig.Blendshape selectedGesture =
+            (pageEventType == null) ? null : BlendshapeEventTriggerConfig.gestureFor(pageEventType);
+        if (selectedGesture == null)
         {
             Log.e(TAG, "Start intent with invalid extras.");
             finish();
@@ -90,7 +91,7 @@ public class GestureSizeActivity extends AppCompatActivity {
 
         //setting actionbar
         Objects.requireNonNull(getSupportActionBar()).setDisplayHomeAsUpEnabled(true);
-        getSupportActionBar().setTitle("Adjust gesture sensitivity");
+        getSupportActionBar().setTitle("Gesture strength");
 
         //Check if service is enabled.
         checkIfServiceEnabled();
@@ -99,17 +100,7 @@ public class GestureSizeActivity extends AppCompatActivity {
 
         SeekBar gestureSizeSeekBar = findViewById(R.id.gestureSizeSeekBar);
         boolean isTripleBlink = selectedGesture == BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK;
-        int savedGestureIndex = preferences.getInt(pageEventType.toString(), -1);
-        boolean savedGestureIsSame =
-            savedGestureIndex == BlendshapeEventTriggerConfig.BLENDSHAPE_FROM_ORDER_IN_UI.indexOf(selectedGesture);
-        // The eye-blink score needs a higher default than other expressions; a size saved for
-        // a different expression does not carry over to it.
-        int defaultThreshold = isTripleBlink
-            ? BlendshapeEventTriggerConfig.TRIPLE_BLINK_DEFAULT_THRESHOLD_IN_UI
-            : seekBarDefaultValue * 10;
-        thresholdInUi = (isTripleBlink && !savedGestureIsSame)
-            ? defaultThreshold
-            : preferences.getInt(pageEventType +"_size", defaultThreshold);
+        thresholdInUi = BlendshapeEventTriggerConfig.thresholdInUi(preferences, pageEventType);
         thresholdInUi = MathUtils.clamp(thresholdInUi, SEEK_BAR_LOW_CLIP, SEEK_BAR_HIGH_CLIP);
         gestureSizeSeekBar.setMax(SEEK_BAR_MAXIMUM_VALUE);
         gestureSizeSeekBar.setMin(SEEK_BAR_MINIMUM_VALUE);
@@ -122,7 +113,7 @@ public class GestureSizeActivity extends AppCompatActivity {
             // The bar shows how closed both eyes are; three quick closures make one action.
             targetGesture.setText("Close both eyes: the bar should pass the line");
         } else {
-            targetGesture.setText("Perform \""+beautifyBlendshapeName+"\"");
+            targetGesture.setText("Tilt your mouth to the right: the bar should pass the line");
         }
 
 
@@ -183,8 +174,7 @@ public class GestureSizeActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.doneBtn).setOnClickListener(v -> {
-            BlendshapeEventTriggerConfig.writeBindingConfig(getBaseContext(), selectedGesture, pageEventType,
-                thresholdInUi);
+            BlendshapeEventTriggerConfig.writeThreshold(getBaseContext(), pageEventType, thresholdInUi);
             try {
                 CharSequence text = "Setting Completed!";
                 int duration = Toast.LENGTH_LONG;
@@ -193,7 +183,7 @@ public class GestureSizeActivity extends AppCompatActivity {
             } catch (Exception e) {
                 Log.i(TAG, e.toString());
             }
-            // Go back to cursor binding page.
+            // Go back to the Gestures page.
             Intent intent = new Intent(this, CursorBinding.class);
             startActivity(intent);
 

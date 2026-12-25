@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
  Copyright 2024 Google LLC
 
@@ -13,14 +14,15 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
-
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="16dp"
-    android:height="16dp"
-    android:viewportWidth="16"
-    android:viewportHeight="16">
-  <path
-      android:pathData="M15.41,1.935L14.06,0.585C13.28,-0.195 12.01,-0.195 11.23,0.585L8.4,3.405L0,11.815V15.995H4.18L15.41,4.765C16.2,3.985 16.2,2.715 15.41,1.935ZM2,13.995V12.635L9.82,4.815L11.23,6.225L3.41,14.055L2,13.995Z"
-      android:fillColor="#00174C"
-      android:fillType="evenOdd"/>
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:pathData="M4.5,15.5L4.9,12.6L12.6,4.9A1.4,1.4 0,0 1,14.6 4.9L15.1,5.4A1.4,1.4 0,0 1,15.1 7.4L7.4,15.1Z"
+        android:strokeColor="@color/sg_primary"
+        android:strokeWidth="1.7"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
 </vector>

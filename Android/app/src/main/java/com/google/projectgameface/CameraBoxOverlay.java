@@ -37,7 +37,6 @@ public class CameraBoxOverlay extends View {
 
     private String preprocessTimeText = "";
     private String mediapipeTimeText = "";
-    private String pauseIndicatorText = "";
 
     private Paint paint;
 
@@ -55,7 +54,6 @@ public class CameraBoxOverlay extends View {
         canvas.drawCircle(whiteDotX, whiteDotY, 5, paint);
         canvas.drawText(preprocessTimeText, DEBUG_TEXT_LOC_X, DEBUG_TEXT_LOC_Y, paint);
         canvas.drawText(mediapipeTimeText, DEBUG_TEXT_LOC_X, DEBUG_TEXT_LOC_Y + 50, paint);
-        canvas.drawText(pauseIndicatorText, DEBUG_TEXT_LOC_X, DEBUG_TEXT_LOC_Y + 100, paint);
     }
 
     public void setWhiteDot(float x, float y) {
@@ -68,15 +66,5 @@ public class CameraBoxOverlay extends View {
         preprocessTimeText = "pre: " + preprocessValue + " ms";
         mediapipeTimeText = "med: " + mediapipeValue + " ms";
         invalidate();
-    }
-
-    public void setPauseIndicator(boolean isPause) {
-        if (isPause) {
-            preprocessTimeText = "";
-            mediapipeTimeText = "";
-            pauseIndicatorText = "pause";
-        } else {
-            pauseIndicatorText = "";
-        }
     }
 }

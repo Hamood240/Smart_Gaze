@@ -16,6 +16,7 @@
 
 package com.google.projectgameface;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -33,7 +34,10 @@ public class SideMenuControllerTest {
 
   private final SideMenuController menu = new SideMenuController(SideMenuAction.values());
 
-  /** Corner buttons while closed; panel, header buttons and first tile while open. */
+  /**
+   * Corner buttons while closed. While open: a card whose first two tiles (Call, Help) are
+   * laid out, centred on screen, and a round close button under it.
+   */
   private Layout layout() {
     Layout layout = new Layout();
     if (!menu.isOpen()) {
@@ -41,11 +45,10 @@ public class SideMenuControllerTest {
       layout.menuButton = new Bounds(0, 1517, 83, 1600);
     } else {
       layout.backButton = new Bounds(0, 0, 83, 83); // under the dimmed screen
-      layout.panel = new Bounds(28, 636, 692, 964);
-      layout.prevPage = new Bounds(368, 656, 460, 749);
-      layout.nextPage = new Bounds(474, 656, 566, 749);
-      layout.close = new Bounds(580, 656, 672, 749);
-      layout.items = new Bounds[] {new Bounds(49, 763, 247, 945)};
+      layout.panel = new Bounds(128, 620, 592, 868);
+      layout.items =
+          new Bounds[] {new Bounds(152, 644, 352, 844), new Bounds(368, 644, 568, 844)};
+      layout.close = new Bounds(318, 896, 402, 980);
     }
     return layout;
   }
@@ -55,70 +58,118 @@ public class SideMenuControllerTest {
   }
 
   @Test
-  public void menuHasHomeOnly_onOnePage() {
-    assertEquals(1, SideMenuAction.values().length);
-    assertEquals(SideMenuAction.HOME, SideMenuAction.values()[0]);
-    assertEquals(1, menu.getPageCount());
+  public void menuTiles_inGridOrder() {
+    assertArrayEquals(
+        new SideMenuAction[] {
+          SideMenuAction.CALL,
+          SideMenuAction.HELP,
+          SideMenuAction.PAIN,
+          SideMenuAction.WATER,
+          SideMenuAction.FOOD,
+          SideMenuAction.WASHROOM,
+          SideMenuAction.MEDICINE,
+          SideMenuAction.HOME,
+          SideMenuAction.LOCK_SCREEN
+        },
+        menu.getActions());
   }
 
   @Test
-  public void backButton_goesBackWithoutOpeningMenu() {
+  public void messageTiles_carryTheirText_othersDoNot() {
+    assertEquals("Smart Gaze: I need help. Please come now.", SideMenuAction.HELP.message);
+    assertEquals("Smart Gaze: I need water, please.", SideMenuAction.WATER.message);
+    for (SideMenuAction action :
+        new SideMenuAction[] {
+          SideMenuAction.HELP, SideMenuAction.PAIN, SideMenuAction.WATER,
+          SideMenuAction.FOOD, SideMenuAction.WASHROOM, SideMenuAction.MEDICINE
+        }) {
+      assertTrue(action.message.startsWith(SideMenuAction.MESSAGE_PREFIX));
+      assertTrue(action.message.length() <= 160); // one SMS
+    }
+    assertNull(SideMenuAction.CALL.message);
+    assertNull(SideMenuAction.HOME.message);
+    assertNull(SideMenuAction.LOCK_SCREEN.message);
+  }
+
+  @Test
+  public void tapOnBackButton_doesNothingButDoesNotReachApp() {
     TapResult result = tap(40, 40);
     assertTrue(result.consumed);
-    assertTrue(result.goBack);
+    assertFalse(result.goBack);
     assertNull(result.action);
     assertFalse(menu.isOpen());
   }
 
   @Test
-  public void hamburger_opensMenu() {
+  public void tapOnMenuButton_doesNotOpenMenu() {
     TapResult result = tap(40, 1560);
+    assertTrue(result.consumed);
+    assertFalse(menu.isOpen());
+  }
+
+  @Test
+  public void dwellOnBackButton_goesBack() {
+    TapResult result = menu.onCornerDwell(Target.BACK_BUTTON);
+    assertTrue(result.consumed);
+    assertTrue(result.goBack);
+    assertFalse(menu.isOpen());
+  }
+
+  @Test
+  public void dwellOnMenuButton_opensMenu() {
+    TapResult result = menu.onCornerDwell(Target.MENU_BUTTON);
     assertTrue(result.consumed);
     assertFalse(result.goBack);
     assertTrue(menu.isOpen());
   }
 
   @Test
-  public void homeTile_isChosenAndMenuCloses() {
-    tap(40, 1560);
-    TapResult result = tap(150, 850);
+  public void dwellOnCornerButtons_doesNothingWhileMenuOpen() {
+    menu.setOpen(true);
+    TapResult result = menu.onCornerDwell(Target.BACK_BUTTON);
+    assertFalse(result.goBack);
+    assertTrue(menu.isOpen());
+  }
+
+  @Test
+  public void callTile_isChosenAndMenuCloses() {
+    menu.setOpen(true);
+    TapResult result = tap(250, 744);
     assertTrue(result.consumed);
-    assertEquals(SideMenuAction.HOME, result.action);
+    assertEquals(SideMenuAction.CALL, result.action);
+    assertFalse(menu.isOpen());
+  }
+
+  @Test
+  public void helpTile_isChosenAndMenuCloses() {
+    menu.setOpen(true);
+    TapResult result = tap(468, 744);
+    assertTrue(result.consumed);
+    assertEquals(SideMenuAction.HELP, result.action);
     assertFalse(menu.isOpen());
   }
 
   @Test
   public void closeButton_closesMenu() {
-    tap(40, 1560);
-    TapResult result = tap(626, 700);
+    menu.setOpen(true);
+    TapResult result = tap(360, 938);
     assertTrue(result.consumed);
     assertNull(result.action);
     assertFalse(menu.isOpen());
   }
 
   @Test
-  public void pageButtons_doNothingWithOnePage() {
-    tap(40, 1560);
-    assertFalse(menu.canGoToPreviousPage());
-    assertFalse(menu.canGoToNextPage());
-    assertTrue(tap(414, 700).consumed);
-    assertTrue(tap(520, 700).consumed);
-    assertTrue(menu.isOpen());
-    assertEquals(0, menu.getPage());
-  }
-
-  @Test
-  public void tapOnPanelBackground_keepsMenuOpen() {
-    tap(40, 1560);
-    // Inside the panel, right of the Home tile where the empty grid is.
-    TapResult result = tap(500, 850);
+  public void tapOnCardBackground_keepsMenuOpen() {
+    menu.setOpen(true);
+    // Inside the card's bottom-left padding, clear of the tiles' slop.
+    TapResult result = tap(132, 862);
     assertTrue(result.consumed);
     assertTrue(menu.isOpen());
   }
 
   @Test
   public void tapOnDimmedScreen_closesMenuAndDoesNotReachApp() {
-    tap(40, 1560);
+    menu.setOpen(true);
     TapResult result = tap(360, 1300);
     assertTrue(result.consumed);
     assertFalse(menu.isOpen());
@@ -126,7 +177,7 @@ public class SideMenuControllerTest {
 
   @Test
   public void backButtonUnderDimmedScreen_onlyClosesMenu() {
-    tap(40, 1560);
+    menu.setOpen(true);
     TapResult result = tap(40, 40);
     assertTrue(result.consumed);
     assertFalse(result.goBack);
@@ -143,7 +194,7 @@ public class SideMenuControllerTest {
   @Test
   public void slightMiss_stillHitsCornerButton() {
     // 10 px right of the Back button, inside the 12 px slop.
-    assertTrue(tap(93, 40).goBack);
+    assertEquals(Target.BACK_BUTTON, menu.findTarget(93, 40, layout(), SLOP).target);
   }
 
   @Test
@@ -152,31 +203,22 @@ public class SideMenuControllerTest {
     assertEquals(Target.MENU_BUTTON, menu.findTarget(40, 1560, layout(), SLOP).target);
     assertEquals(Target.NONE, menu.findTarget(360, 800, layout(), SLOP).target);
     menu.setOpen(true);
-    assertEquals(Target.CLOSE, menu.findTarget(626, 700, layout(), SLOP).target);
-    SideMenuController.Hit home = menu.findTarget(150, 850, layout(), SLOP);
-    assertEquals(Target.ITEM, home.target);
-    assertEquals(0, home.index);
-    assertEquals(Target.PANEL, menu.findTarget(500, 850, layout(), SLOP).target);
+    assertEquals(Target.CLOSE, menu.findTarget(360, 938, layout(), SLOP).target);
+    SideMenuController.Hit first = menu.findTarget(250, 744, layout(), SLOP);
+    assertEquals(Target.ITEM, first.target);
+    assertEquals(0, first.index);
+    SideMenuController.Hit second = menu.findTarget(468, 744, layout(), SLOP);
+    assertEquals(Target.ITEM, second.target);
+    assertEquals(1, second.index);
+    assertEquals(Target.PANEL, menu.findTarget(132, 862, layout(), SLOP).target);
   }
 
   @Test
-  public void paging_withManyActions() {
-    // 10 actions -> 2 pages (9 + 1).
+  public void everyTileIsInOneGrid() {
     SideMenuAction[] many = new SideMenuAction[10];
     java.util.Arrays.fill(many, SideMenuAction.HOME);
-    SideMenuController paged = new SideMenuController(many);
-    paged.setOpen(true);
-    assertEquals(2, paged.getPageCount());
-    assertEquals(9, paged.getActionsOnPage().length);
-    assertFalse(paged.canGoToPreviousPage());
-    assertTrue(paged.changePage(+1));
-    assertEquals(1, paged.getActionsOnPage().length);
-    assertFalse(paged.changePage(+1));
-    assertTrue(paged.changePage(-1));
-    // Reopening starts on the first page.
-    paged.changePage(+1);
-    paged.setOpen(false);
-    paged.setOpen(true);
-    assertEquals(0, paged.getPage());
+    SideMenuController big = new SideMenuController(many);
+    big.setOpen(true);
+    assertEquals(10, big.getActions().length);
   }
 }

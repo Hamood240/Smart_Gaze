@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Smart Gaze mark: an eye whose iris carries a small highlight. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M4,24C10,13.5 16.8,9 24,9C31.2,9 38,13.5 44,24C38,34.5 31.2,39 24,39C16.8,39 10,34.5 4,24Z"
+        android:strokeWidth="3"
+        android:strokeColor="@color/sg_primary"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M15.5,24a8.5,8.5 0,1 0,17 0a8.5,8.5 0,1 0,-17 0z"
+        android:fillColor="@color/sg_primary" />
+    <path
+        android:pathData="M24.8,20.6a2.6,2.6 0,1 0,5.2 0a2.6,2.6 0,1 0,-5.2 0z"
+        android:fillColor="@color/sg_bg" />
+</vector>

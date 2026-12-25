@@ -21,7 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public class CursorControllerTest {
@@ -40,53 +40,79 @@ public class CursorControllerTest {
   }
 
   @Test
-  public void tripleBlink_savedAtUiIndex9_loadsAsTripleBlink() {
-    assertEquals(
-        9,
-        BlendshapeEventTriggerConfig.BLENDSHAPE_FROM_ORDER_IN_UI.indexOf(
-            BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK));
-    assertEquals(
-        BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK,
-        BlendshapeEventTriggerConfig.BlendshapeAndThreshold.createFromIndexInUi(9, 0.5f).shape());
-    // One past the end is rejected instead of crashing.
-    assertNull(BlendshapeEventTriggerConfig.BlendshapeAndThreshold.createFromIndexInUi(10, 0.5f));
-  }
-
-  @Test
-  public void tripleBlinkBoundToTouch_firesOnlyWhenSequenceCompletes() {
-    BlendshapeEventTriggerConfig.writeBindingConfig(
+  public void tripleBlink_completedSequenceSelects() {
+    BlendshapeEventTriggerConfig.writeThreshold(
         ApplicationProvider.getApplicationContext(),
-        BlendshapeEventTriggerConfig.Blendshape.TRIPLE_BLINK,
         BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH,
         60);
     CursorController cursorController =
         new CursorController(ApplicationProvider.getApplicationContext());
-
-    assertEquals(
-        BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH, cursorController.getTripleBlinkEvent());
     assertEquals(0.6f, cursorController.getTripleBlinkThreshold(), 1e-6);
 
-    // Eyes fully closed in one frame is not a triple blink, and must not crash on index -2.
+    // Eyes fully closed in one frame is not a triple blink.
     float[] blendshapes = new float[52];
     blendshapes[BlinkSequenceDetector.EYE_BLINK_LEFT_INDEX] = 1.f;
     blendshapes[BlinkSequenceDetector.EYE_BLINK_RIGHT_INDEX] = 1.f;
     assertEquals(
         BlendshapeEventTriggerConfig.EventType.NONE,
         cursorController.createCursorEvent(blendshapes, false));
-
     assertEquals(
         BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH,
         cursorController.createCursorEvent(new float[52], true));
   }
 
   @Test
-  public void tripleBlinkNotBound_completedSequenceDoesNothing() {
+  public void mouthRight_centresOncePerHold() {
     CursorController cursorController =
         new CursorController(ApplicationProvider.getApplicationContext());
+    float[] tilted = new float[52];
+    tilted[BlendshapeEventTriggerConfig.Blendshape.MOUTH_RIGHT.value] = 0.5f;
+
     assertEquals(
-        BlendshapeEventTriggerConfig.EventType.NONE, cursorController.getTripleBlinkEvent());
+        BlendshapeEventTriggerConfig.EventType.CURSOR_RESET,
+        cursorController.createCursorEvent(tilted));
+    // Still held: no second action.
+    assertEquals(
+        BlendshapeEventTriggerConfig.EventType.NONE, cursorController.createCursorEvent(tilted));
+    // Released, then tilted again: centres again.
     assertEquals(
         BlendshapeEventTriggerConfig.EventType.NONE,
-        cursorController.createCursorEvent(new float[52], true));
+        cursorController.createCursorEvent(new float[52]));
+    assertEquals(
+        BlendshapeEventTriggerConfig.EventType.CURSOR_RESET,
+        cursorController.createCursorEvent(tilted));
+  }
+
+  @Test
+  public void otherFaceMovements_doNothing() {
+    CursorController cursorController =
+        new CursorController(ApplicationProvider.getApplicationContext());
+    float[] blendshapes = new float[52];
+    blendshapes[25] = 1.f; // jaw open
+    blendshapes[39] = 1.f; // mouth left
+    blendshapes[5] = 1.f; // eyebrow
+    assertEquals(
+        BlendshapeEventTriggerConfig.EventType.NONE,
+        cursorController.createCursorEvent(blendshapes));
+  }
+
+  @Test
+  public void whileCentreGestureHeld_cursorStaysAtCentre() {
+    CursorController cursorController =
+        new CursorController(ApplicationProvider.getApplicationContext());
+    cursorController.updateInternalCursorPosition(new float[] {100.f, 100.f}, 1, 1000, 2000);
+    cursorController.updateInternalCursorPosition(new float[] {101.f, 101.f}, 1, 1000, 2000);
+
+    float[] tilted = new float[52];
+    tilted[BlendshapeEventTriggerConfig.Blendshape.MOUTH_RIGHT.value] = 0.5f;
+    cursorController.createCursorEvent(tilted);
+    cursorController.updateInternalCursorPosition(new float[] {150.f, 150.f}, 1, 1000, 2000);
+    assertEquals(500, cursorController.getCursorPositionXY()[0]);
+    assertEquals(1000, cursorController.getCursorPositionXY()[1]);
+
+    // Released: the head moves the cursor again.
+    cursorController.createCursorEvent(new float[52]);
+    cursorController.updateInternalCursorPosition(new float[] {160.f, 150.f}, 1, 1000, 2000);
+    assertTrue(cursorController.getCursorPositionXY()[0] > 500);
   }
 }

@@ -16,6 +16,7 @@
 package com.google.projectgameface;
 import static androidx.core.math.MathUtils.clamp;
 
+import android.accessibilityservice.AccessibilityService;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.BroadcastReceiver;
@@ -39,8 +40,8 @@ import androidx.core.content.ContextCompat;
 
 /**
  * Manage the interactive UI elements for {@link CursorAccessibilityService}. 1. Camera box: Shows
- * live video feed. 2. Cursor: Shows cursor image. 3. Fullscreen canvas: Draw drag line and drag
- * circle.
+ * live video feed. 2. Cursor: Shows cursor image. 3. Fullscreen canvas: the tap dot and the
+ * hold-to-press ring. 4. Side menu, reel buttons and home-screen edges.
  */
 public class ServiceUiManager {
 
@@ -54,6 +55,12 @@ public class ServiceUiManager {
 
   /** For applying small offset to cursor image.*/
   private static final int CURSOR_DP_SIZE = 60;
+
+  /**
+   * Radius of the reel buttons' dwell ring around the cursor. The cursor image's white disc is
+   * about 18 dp in radius (plus shadow), so the ring sits just outside it.
+   */
+  private static final float BUTTON_DWELL_RING_RADIUS_DP = 26;
 
   Context parentContext;
 
@@ -74,7 +81,7 @@ public class ServiceUiManager {
   /** Realtime video feed from camera. */
   public PreviewView innerCameraImageView;
 
-  /** Draw drag line hold radius circle on any place in the screen. */
+  /** Full-screen layer for the tap dot and the hold-to-press ring. */
   public View fullScreenCanvasView;
 
 
@@ -86,6 +93,12 @@ public class ServiceUiManager {
 
   /** Up / down buttons shown while a reel feed is open. */
   public ReelScrollOverlay reelButtons;
+
+  /** On the home screen, holding the cursor at the left/right edge turns the page. */
+  private final HomeEdgeSwiper homeEdgeSwiper = new HomeEdgeSwiper();
+
+  /** Whether the home screen (launcher) is in front. */
+  private boolean onHomeScreen = false;
 
   /** Whether the app in front is showing a reel feed (see {@link ReelScreenWatcher}). */
   private boolean onReelScreen = false;
@@ -169,24 +182,19 @@ public class ServiceUiManager {
     sideMenu.setOnWindowAdded(this::raisePointerWindows);
     reelButtons = new ReelScrollOverlay(context, windowManager);
     reelButtons.setOnWindowAdded(this::raisePointerWindows);
+    if (context instanceof AccessibilityService) {
+      homeEdgeSwiper.setAccessibilityService((AccessibilityService) context);
+    }
     fitCameraBoxToScreen();
   }
 
   /** Update status icon image by checking status of the service and face detector. */
-  public void updateStatusIcon(boolean isPausing, boolean isFaceVisible) {
+  public void updateStatusIcon(boolean isFaceVisible) {
     switch (cameraBoxState) {
       case MINIMIZE:
-        // If pause always show ⏸
-        if (isPausing) {
-          nextIconState = FloatIconState.PAUSE_ICON;
-        } else {
-          // Show face detector status.
-          if (isFaceVisible) {
-            nextIconState = FloatIconState.FOUND_FACE_ICON;
-          } else {
-            nextIconState = FloatIconState.NO_FACE_ICON;
-          }
-        }
+        // Show face detector status.
+        nextIconState =
+            isFaceVisible ? FloatIconState.FOUND_FACE_ICON : FloatIconState.NO_FACE_ICON;
         break;
 
       case MAXIMIZE:
@@ -454,7 +462,7 @@ public class ServiceUiManager {
     updateReelButtons();
   }
 
-  /** Show the side menu buttons (e.g. when leaving pause). */
+  /** Show the side menu buttons. */
   public void showSideMenu() {
     if (sideMenu.isShown()) {
       return;
@@ -462,6 +470,14 @@ public class ServiceUiManager {
     updateScreenInfo();
     sideMenu.show(screenSize.x, screenSize.y);
     updateReelButtons();
+  }
+
+  /** The home screen came to the front (true) or left (false). */
+  public void setOnHomeScreen(boolean onHomeScreen) {
+    this.onHomeScreen = onHomeScreen;
+    if (!onHomeScreen) {
+      homeEdgeSwiper.reset();
+    }
   }
 
   /** The app in front opened (true) or left (false) a reel feed. */
@@ -472,7 +488,7 @@ public class ServiceUiManager {
 
   /**
    * The reel buttons are on screen while a reel feed is open and the face controls are in use
-   * (the side menu buttons are shown then: service on and not paused).
+   * (the side menu buttons are shown then: service on).
    */
   private void updateReelButtons() {
     if (onReelScreen && sideMenu.isShown()) {
@@ -679,26 +695,15 @@ public class ServiceUiManager {
 
   }
 
-  public void setDragLineStart(float x, float y) {
-    fullScreenCanvas.setDragLineStart(x + avoidNavBarX,y+avoidNavBarY);
-  }
-
-  public void updateDragLine(int[] cursorPosition) {
-    fullScreenCanvas.updateDragLine(
-        cursorPosition[0] + avoidNavBarX,
-        cursorPosition[1] + avoidNavBarY);
-  }
-
   /**
    * If {@value SHOW_DEBUG_TEXT}, Update the information overlay on camera box.
    *
    * @param preprocessValue Time of the image preprocessing.
    * @param mediapipeValue Time of the MediaPipe processing.
    */
-  public void updateDebugTextOverlay(long preprocessValue, long mediapipeValue, boolean isPausing) {
+  public void updateDebugTextOverlay(long preprocessValue, long mediapipeValue) {
     if (SHOW_DEBUG_TEXT) {
       cameraBoxOverlay.setOverlayInfo(preprocessValue, mediapipeValue);
-      cameraBoxOverlay.setPauseIndicator(isPausing);
     }
   }
 
@@ -783,12 +788,47 @@ public class ServiceUiManager {
     return x;
   }
 
-  /** Draw (or with progress 0, hide) the dwell-click ring around the cursor. */
-  public void updateDwellRing(int[] cursorPositionXY, float progress) {
+  /**
+   * Runs every hold-to-press control for the cursor; call every tick. These are the Back and
+   * menu buttons, the reel buttons, and the left/right edges of the home screen. Each presses
+   * after {@link ButtonDwellTimer#BUTTON_DWELL_MS}, with a progress ring around the cursor
+   * while it is held on one. Their areas do not overlap, so at most one is held at a time.
+   *
+   * @param active Whether holding counts now (face visible, service on).
+   */
+  public void updateButtonDwell(int[] cursorPositionXY, long nowMs, boolean active) {
+    float x = cursorPositionXY[0];
+    float y = cursorPositionXY[1];
+    // The open Action menu covers the screen and takes every tap.
+    boolean menuOpen = sideMenu.isMenuOpen();
+    // The edges and reel buttons only work while the face controls are in use (the side menu
+    // buttons are shown then).
+    boolean controlsShown = sideMenu.isShown();
+
+    ButtonDwellTimer.State corner = sideMenu.updateDwell(x, y, nowMs, active);
+    ButtonDwellTimer.State reel =
+        reelButtons.isShown()
+            ? reelButtons.updateDwell(x, y, nowMs, active && !menuOpen)
+            : ButtonDwellTimer.OFF_BUTTON;
+    ButtonDwellTimer.State edge =
+        homeEdgeSwiper.update(
+            x,
+            y,
+            screenSize.x,
+            screenSize.y,
+            nowMs,
+            onHomeScreen && controlsShown && !menuOpen,
+            active);
+
+    ButtonDwellTimer.State held =
+        corner.onButton ? corner : (reel.onButton ? reel : (edge.onButton ? edge : null));
+    // Off every control the ring is hidden (progress 0).
+    float density = parentContext.getResources().getDisplayMetrics().density;
     fullScreenCanvas.setDwellProgress(
         cursorPositionXY[0] + avoidNavBarX,
         cursorPositionXY[1] + avoidNavBarY,
-        progress);
+        (held != null) ? held.progress : 0.f,
+        BUTTON_DWELL_RING_RADIUS_DP * density);
   }
 
   /** Draw small green dot where the touch event occur. */

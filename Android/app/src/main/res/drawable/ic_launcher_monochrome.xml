@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed (monochrome) launcher icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M28,54C34.4,42.8 42,38 54,38C66,38 73.6,42.8 80,54C73.6,65.2 66,70 54,70C42,70 34.4,65.2 28,54Z"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M44.8,54a9.2,9.2 0,1 0,18.4 0a9.2,9.2 0,1 0,-18.4 0z"
+        android:fillColor="#FFFFFF" />
+</vector>

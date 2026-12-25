@@ -13,11 +13,26 @@
  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  See the License for the specific language governing permissions and
  limitations under the License.
+
+ Modified for Smart Gaze: calm "iris" palette.
 -->
 
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="blue">#1967D2</color>
-    <color name="light_blue">#E9EEF6</color>
+
+    <!-- Smart Gaze palette: warm paper, deep ink, one muted iris teal, a sand accent. -->
+    <color name="sg_bg">#F5F3EE</color>
+    <color name="sg_surface">#FFFFFF</color>
+    <color name="sg_line">#E6E2DA</color>
+    <color name="sg_ink">#1D2A2C</color>
+    <color name="sg_ink_2">#56625F</color>
+    <color name="sg_ink_3">#8D9693</color>
+    <color name="sg_primary">#3D6F6A</color>
+    <color name="sg_primary_dark">#2E5652</color>
+    <color name="sg_primary_soft">#DFEAE7</color>
+    <color name="sg_on_primary">#FFFFFF</color>
+    <color name="sg_sand">#C9A66B</color>
+    <color name="sg_sand_soft">#EFE7D8</color>
+    <color name="sg_warn">#A65A4C</color>
 </resources>

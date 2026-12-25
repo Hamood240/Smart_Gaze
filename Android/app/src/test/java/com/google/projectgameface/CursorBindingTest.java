@@ -15,59 +15,65 @@
  */
 package com.google.projectgameface;
 
-import android.app.Activity;
+import static org.junit.Assert.assertEquals;
+
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-
+import android.widget.TextView;
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.google.projectgameface.BlendshapeEventTriggerConfig.EventType;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 
-import androidx.test.core.app.ApplicationProvider;
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-
-import static org.junit.Assert.assertEquals;
-
 @RunWith(AndroidJUnit4.class)
 public class CursorBindingTest {
-    private final Activity activityCursorBinding = Robolectric.buildActivity(CursorBinding.class).create().get();
-    SharedPreferences preferences = ApplicationProvider.getApplicationContext().getSharedPreferences("GameFaceLocalConfig", Context.MODE_PRIVATE);
+    private SharedPreferences preferences;
 
-    @Test
-    public void selectActionBinding_tapToChooseGestureActivity() {
-        activityCursorBinding.findViewById(R.id.tapLayout).performClick();
-        Intent chooseGestureActivity = new Intent(activityCursorBinding, ChooseGestureActivity.class);
-        Intent actual = Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext()).getNextStartedActivity();
+    @Before
+    public void setUp() {
+        preferences = ApplicationProvider.getApplicationContext()
+            .getSharedPreferences("GameFaceLocalConfig", Context.MODE_PRIVATE);
+        preferences.edit().clear().commit();
+    }
 
-        assertEquals(actual.getComponent(), chooseGestureActivity.getComponent());
+    private CursorBinding open() {
+        return Robolectric.buildActivity(CursorBinding.class).create().start().resume().get();
     }
 
     @Test
-    public void checkActionIsEdit_isNotEdit() {
-        SharedPreferences.Editor editorMock = preferences.edit();
-        editorMock.putInt("CURSOR_TOUCH", 8);
-        editorMock.apply();
-
-        CursorBinding cursorBindingResume = Robolectric.buildActivity(CursorBinding.class).create().start().resume().get();
-        String text = cursorBindingResume.getDescriptionTextViewValue();
-        String actual = "Add";
-
-        assertEquals(actual, text);
+    public void tapSelect_opensStrengthPageForSelect() {
+        CursorBinding activity = open();
+        activity.findViewById(R.id.tapLayout).performClick();
+        Intent actual = Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext())
+            .getNextStartedActivity();
+        assertEquals(GestureSizeActivity.class.getName(), actual.getComponent().getClassName());
+        assertEquals(EventType.CURSOR_TOUCH, actual.getSerializableExtra("eventType"));
     }
 
     @Test
-    public void checkActionIsEdit_isEdit() {
-        SharedPreferences.Editor editorMock = preferences.edit();
-        editorMock.putInt("CURSOR_TOUCH", 1);
-        editorMock.apply();
+    public void tapCenter_opensStrengthPageForCenter() {
+        CursorBinding activity = open();
+        activity.findViewById(R.id.resetLayout).performClick();
+        Intent actual = Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext())
+            .getNextStartedActivity();
+        assertEquals(EventType.CURSOR_RESET, actual.getSerializableExtra("eventType"));
+    }
 
-        CursorBinding cursorBindingResume = Robolectric.buildActivity(CursorBinding.class).create().start().resume().get();
-        String text = cursorBindingResume.getDescriptionTextViewValue();
-        String actual = "Edit";
-
-        assertEquals(actual, text);
+    @Test
+    public void rows_showGestureAndStrength() {
+        BlendshapeEventTriggerConfig.writeThreshold(
+            ApplicationProvider.getApplicationContext(), EventType.CURSOR_RESET, 30);
+        CursorBinding activity = open();
+        assertEquals("Adjust", activity.getDescriptionTextViewValue());
+        assertEquals("Triple blink · strength 5",
+            ((TextView) activity.findViewById(R.id.tapBinding)).getText().toString());
+        assertEquals("Mouth right · strength 3",
+            ((TextView) activity.findViewById(R.id.resetBinding)).getText().toString());
     }
 }

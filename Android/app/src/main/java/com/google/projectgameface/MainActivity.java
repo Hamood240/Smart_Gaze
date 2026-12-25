@@ -97,13 +97,11 @@ public class MainActivity extends AppCompatActivity {
         }
 
 
+        findViewById(R.id.contactRow).setOnClickListener(v ->
+            startActivity(new Intent(this, ContactActivity.class)));
+
         findViewById(R.id.speedRow).setOnClickListener(v -> {
             Intent intent = new Intent(this, CursorSpeed.class);
-            startActivity(intent);
-        });
-
-        findViewById(R.id.bindingRow).setOnClickListener(v -> {
-            Intent intent = new Intent(this, CursorBinding.class);
             startActivity(intent);
         });
 
@@ -180,14 +178,15 @@ public class MainActivity extends AppCompatActivity {
 
 
         if(isFirstLaunch()){
-            // Assign some default binding so user can navigate around.
-            Log.i(TAG, "First launch, assign default binding");
-            BlendshapeEventTriggerConfig.writeBindingConfig(this, BlendshapeEventTriggerConfig.Blendshape.OPEN_MOUTH,
-                    BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH, 20);
-            BlendshapeEventTriggerConfig.writeBindingConfig(this, BlendshapeEventTriggerConfig.Blendshape.MOUTH_LEFT,
-                    BlendshapeEventTriggerConfig.EventType.DRAG_TOGGLE, 20);
-            BlendshapeEventTriggerConfig.writeBindingConfig(this, BlendshapeEventTriggerConfig.Blendshape.MOUTH_RIGHT,
-                    BlendshapeEventTriggerConfig.EventType.CURSOR_RESET, 20);
+            // Save the default strength of both gestures.
+            Log.i(TAG, "First launch, save default gesture strengths");
+            for (BlendshapeEventTriggerConfig.EventType eventType :
+                    new BlendshapeEventTriggerConfig.EventType[] {
+                        BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH,
+                        BlendshapeEventTriggerConfig.EventType.CURSOR_RESET}) {
+                BlendshapeEventTriggerConfig.writeThreshold(this, eventType,
+                    BlendshapeEventTriggerConfig.defaultThresholdInUi(eventType));
+            }
             preferences.edit().putBoolean(KEY_FIRST_RUN, false).apply();
 
             // Goto tutorial page.
@@ -226,6 +225,11 @@ public class MainActivity extends AppCompatActivity {
 
         checkIfServiceEnabled();
 
+        // Show who the message and Call tiles reach.
+        ((android.widget.TextView) findViewById(R.id.textDescriptionContact)).setText(
+            CareContact.hasNumber(this)
+                ? CareContact.describe(this)
+                : "Who gets your messages and calls");
     }
 
     @Override
@@ -271,8 +275,8 @@ public class MainActivity extends AppCompatActivity {
         // Check Camera Permission
         if(!checkCameraPermission()){
             AlertDialog.Builder builder = new AlertDialog.Builder(this);
-            String alertMsg = "Allow Project GameFace to access \nthe camera?";
-            builder.setTitle("Access Camera");
+            String alertMsg = "Smart Gaze follows your head and face with the front camera. Images are processed on your phone and never saved.";
+            builder.setTitle("Allow camera access?");
             builder.setMessage(alertMsg);
             builder.setPositiveButton("Allow", (dialog, which) -> {
                 RequestCameraPermission();
@@ -287,9 +291,9 @@ public class MainActivity extends AppCompatActivity {
             AlertDialog alertDialog = builder.create();
             alertDialog.setOnShowListener(dialogInterface -> {
                 Button positiveButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE);
-                positiveButton.setTextColor(getResources().getColor(R.color.blue));
+                positiveButton.setTextColor(getResources().getColor(R.color.sg_primary));
                 Button negativeButton = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-                negativeButton.setTextColor(getResources().getColor(R.color.blue));
+                negativeButton.setTextColor(getResources().getColor(R.color.sg_primary));
             });
             alertDialog.setCanceledOnTouchOutside(false);
             permissionDialog = alertDialog;
@@ -310,8 +314,8 @@ public class MainActivity extends AppCompatActivity {
         // Check Accessibility Permission
         if(!checkAccessibilityPermission()){
             AlertDialog.Builder builder = new AlertDialog.Builder(this);
-            String alertMsg = "Full control is appropriate for apps \nthat help you with accessibility \nneeds, but not for most apps.";
-            builder.setTitle("Allow Project GameFace to have full control of your device?");
+            String alertMsg = "Smart Gaze needs accessibility access to move the cursor and tap for you. You can turn it off any time in Settings.";
+            builder.setTitle("Allow Smart Gaze to control your phone?");
             builder.setMessage(alertMsg);
             builder.setPositiveButton("Allow", (dialog, which) -> {
                 RequestAccessibilityPermission();
@@ -326,9 +330,9 @@ public class MainActivity extends AppCompatActivity {
             AlertDialog alertDialog = builder.create();
             alertDialog.setOnShowListener(dialogInterface -> {
                 Button positiveButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE);
-                positiveButton.setTextColor(getResources().getColor(R.color.blue));
+                positiveButton.setTextColor(getResources().getColor(R.color.sg_primary));
                 Button negativeButton = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-                negativeButton.setTextColor(getResources().getColor(R.color.blue));
+                negativeButton.setTextColor(getResources().getColor(R.color.sg_primary));
             });
             alertDialog.setCanceledOnTouchOutside(false);
             permissionDialog = alertDialog;

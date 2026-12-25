@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home illustration: your eye/head steers a cursor on the phone screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="150dp"
+    android:viewportWidth="320"
+    android:viewportHeight="150">
+    <!-- soft halo behind the eye -->
+    <path
+        android:pathData="M37,75a58,58 0,1 0,116 0a58,58 0,1 0,-116 0z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.45" />
+    <!-- eye -->
+    <path
+        android:pathData="M47,75C61,51.5 77,43 95,43C113,43 129,51.5 143,75C129,98.5 113,107 95,107C77,107 61,98.5 47,75Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="@color/sg_primary"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M84,75a17,17 0,1 0,34 0a17,17 0,1 0,-34 0z"
+        android:fillColor="@color/sg_primary" />
+    <path
+        android:pathData="M94,75a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z"
+        android:fillColor="@color/sg_primary_dark" />
+    <path
+        android:pathData="M105.5,68a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z"
+        android:fillColor="#FFFFFF" />
+    <!-- gaze dots -->
+    <path android:pathData="M146.8,79a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0z"
+        android:fillColor="@color/sg_primary" android:fillAlpha="0.25" />
+    <path android:pathData="M162.8,81.8a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0z"
+        android:fillColor="@color/sg_primary" android:fillAlpha="0.4" />
+    <path android:pathData="M178.8,84.6a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0z"
+        android:fillColor="@color/sg_primary" android:fillAlpha="0.55" />
+    <path android:pathData="M194.8,87.4a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0z"
+        android:fillColor="@color/sg_primary" android:fillAlpha="0.7" />
+    <path android:pathData="M210.8,90.2a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0z"
+        android:fillColor="@color/sg_primary" android:fillAlpha="0.85" />
+    <!-- phone -->
+    <path
+        android:pathData="M235,18H277A11,11 0,0 1,288 29V121A11,11 0,0 1,277 132H235A11,11 0,0 1,224 121V29A11,11 0,0 1,235 18Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="@color/sg_primary"
+        android:strokeWidth="3" />
+    <path
+        android:pathData="M250,25H262"
+        android:strokeColor="@color/sg_line"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <!-- app tiles -->
+    <path android:pathData="M236,36h11v11h-11z M250.5,36h11v11h-11z M265,36h11v11h-11z M236,51h11v11h-11z M250.5,51h11v11h-11z M265,51h11v11h-11z"
+        android:fillColor="@color/sg_primary_soft" />
+    <path android:pathData="M236,66h11v11h-11z M265,66h11v11h-11z"
+        android:fillColor="@color/sg_primary_soft" />
+    <!-- cursor ring on a tile -->
+    <path
+        android:pathData="M248,95a8,8 0,1 0,16 0a8,8 0,1 0,-16 0z"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/sg_sand"
+        android:strokeWidth="3" />
+    <path
+        android:pathData="M253.4,95a2.6,2.6 0,1 0,5.2 0a2.6,2.6 0,1 0,-5.2 0z"
+        android:fillColor="@color/sg_sand" />
+</vector>

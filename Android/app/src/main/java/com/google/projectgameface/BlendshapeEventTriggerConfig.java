@@ -22,13 +22,14 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import com.google.auto.value.AutoValue;
 
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
-/** The blendshape event trigger config of Gameface app. */
+/**
+ * The face gestures Smart Gaze uses, and how strong each must be.
+ *
+ * <p>Each action has one fixed gesture: a triple blink selects (taps), tilting the mouth to the
+ * right brings the cursor back to the centre. Only the strength is a setting.
+ */
 public class BlendshapeEventTriggerConfig {
   private static final String TAG = "BlendshapeEventTriggerConfig";
   private static final int PREFERENCE_INT_NOT_FOUND = -1;
@@ -36,74 +37,31 @@ public class BlendshapeEventTriggerConfig {
   /** Persistent storage on device (Data/data/{app}) */
   SharedPreferences sharedPreferences;
 
-  /**
-   * Events this app can create. such as touch, swipe or some button action. (created event will be
-   * dispatch in Accessibility service)
-   */
+  /** Actions a face gesture can trigger (dispatched in the accessibility service). */
   public enum EventType {
     NONE,
+    /** Tap where the cursor is. */
     CURSOR_TOUCH,
-    CURSOR_PAUSE,
-    CURSOR_RESET,
-    SWIPE_LEFT,
-    SWIPE_RIGHT,
-    SWIPE_UP,
-    SWIPE_DOWN,
-    DRAG_TOGGLE,
-    HOME,
-    BACK,
-    SHOW_NOTIFICATION,
-    SHOW_APPS
+    /** Bring the cursor back to the centre of the screen. */
+    CURSOR_RESET
   }
 
-  // EventType string name used in title bar UI.
+  // EventType string name used in the UI.
   public static final HashMap<EventType, String> BEATIFY_EVENT_TYPE_NAME = new HashMap<EventType, String>() {{
     put(EventType.NONE, "None");
     put(EventType.CURSOR_TOUCH, "Select");
-    put(EventType.CURSOR_PAUSE, "Pause / Unpause");
-    put(EventType.CURSOR_RESET, "Reset");
-    put(EventType.SWIPE_LEFT, "Swipe left");
-    put(EventType.SWIPE_RIGHT, "Swipe right");
-    put(EventType.SWIPE_UP, "Swipe up");
-    put(EventType.SWIPE_DOWN, "Swipe down");
-    put(EventType.DRAG_TOGGLE, "Drag toggle");
-    put(EventType.HOME, "Home");
-    put(EventType.BACK, "Back");
-    put(EventType.SHOW_NOTIFICATION, "Notification");
-    put(EventType.SHOW_APPS, "All Apps");
+    put(EventType.CURSOR_RESET, "Center the cursor");
   }};
-
 
   // String for display in the UI only.
   public static final HashMap<Blendshape, String> BEAUTIFY_BLENDSHAPE_NAME = new HashMap<Blendshape, String>() {{
-    put(Blendshape.NONE, "No binding");
-    put(Blendshape.OPEN_MOUTH, "Open mouth");
-    put(Blendshape.MOUTH_LEFT, "Mouth left");
     put(Blendshape.MOUTH_RIGHT, "Mouth right");
-    put(Blendshape.ROLL_LOWER_MOUTH, "Roll lower mouth");
-    put(Blendshape.RAISE_RIGHT_EYEBROW, "Raise right eyebrow");
-    put(Blendshape.RAISE_LEFT_EYEBROW, "Raise left eyebrow");
-    put(Blendshape.LOWER_RIGHT_EYEBROW, "Lower right eyebrow");
-    put(Blendshape.LOWER_LEFT_EYEBROW, "Lower left eyebrow");
     put(Blendshape.TRIPLE_BLINK, "Triple blink");
-
   }};
 
-
-
-
-
-  /** Allowed blendshape that our app can use and its array index (from MediaPipe's). */
+  /** The face gestures the app uses and their MediaPipe blendshape index. */
   public enum Blendshape {
-    NONE(-1),
-    OPEN_MOUTH(25),
-    MOUTH_LEFT(39),
     MOUTH_RIGHT(33),
-    ROLL_LOWER_MOUTH(40),
-    RAISE_LEFT_EYEBROW(5),
-    LOWER_LEFT_EYEBROW(2),
-    RAISE_RIGHT_EYEBROW(4),
-    LOWER_RIGHT_EYEBROW(1),
     /**
      * Three quick blinks in a row (see {@link BlinkSequenceDetector}). Not a single MediaPipe
      * score, so it has no array index; its threshold is the eye-blink score that counts as
@@ -117,27 +75,60 @@ public class BlendshapeEventTriggerConfig {
     }
   }
 
-  /**
-   * For converting blendshapeIndexInUI to Blendshape enum. Saved settings store these
-   * positions, so new entries must only ever be added at the end.
-   */
-  protected static final List<Blendshape> BLENDSHAPE_FROM_ORDER_IN_UI = Stream.of(
-      Blendshape.OPEN_MOUTH, Blendshape.MOUTH_LEFT,
-      Blendshape.MOUTH_RIGHT, Blendshape.ROLL_LOWER_MOUTH,
-      Blendshape.RAISE_RIGHT_EYEBROW, Blendshape.RAISE_LEFT_EYEBROW,
-      Blendshape.LOWER_RIGHT_EYEBROW, Blendshape.LOWER_LEFT_EYEBROW,
-      Blendshape.NONE,
-      Blendshape.TRIPLE_BLINK
-  ).collect(Collectors.toList());
-
-  /** Default sensitivity (0-100) when the triple blink is first bound. */
+  /** Default sensitivity (0-100) of the triple blink. */
   public static final int TRIPLE_BLINK_DEFAULT_THRESHOLD_IN_UI = 50;
 
+  /** Default sensitivity (0-100) of the mouth gesture. */
+  public static final int MOUTH_DEFAULT_THRESHOLD_IN_UI = 20;
 
+  /**
+   * Older versions let the user pick any gesture and saved it as its position in that picker
+   * (key {@code <EventType>}). We still write those positions, so a strength saved for a
+   * different gesture is not applied to the fixed one.
+   */
+  private static final int LEGACY_INDEX_MOUTH_RIGHT = 2;
+  private static final int LEGACY_INDEX_TRIPLE_BLINK = 9;
 
+  /** The fixed gesture of {@code eventType}, or null for {@link EventType#NONE}. */
+  @Nullable
+  public static Blendshape gestureFor(EventType eventType) {
+    switch (eventType) {
+      case CURSOR_TOUCH:
+        return Blendshape.TRIPLE_BLINK;
+      case CURSOR_RESET:
+        return Blendshape.MOUTH_RIGHT;
+      default:
+        return null;
+    }
+  }
 
+  /** Default strength (0-100) of {@code eventType}'s gesture. */
+  public static int defaultThresholdInUi(EventType eventType) {
+    return (gestureFor(eventType) == Blendshape.TRIPLE_BLINK)
+        ? TRIPLE_BLINK_DEFAULT_THRESHOLD_IN_UI
+        : MOUTH_DEFAULT_THRESHOLD_IN_UI;
+  }
 
+  private static int legacyIndex(Blendshape shape) {
+    return (shape == Blendshape.TRIPLE_BLINK) ? LEGACY_INDEX_TRIPLE_BLINK : LEGACY_INDEX_MOUTH_RIGHT;
+  }
 
+  /**
+   * Saved strength (0-100) of {@code eventType}'s gesture, or its default when none was saved
+   * for that gesture.
+   */
+  public static int thresholdInUi(SharedPreferences preferences, EventType eventType) {
+    Blendshape shape = gestureFor(eventType);
+    if (shape == null) {
+      return 0;
+    }
+    int savedIndex = preferences.getInt(eventType.toString(), PREFERENCE_INT_NOT_FOUND);
+    int saved = preferences.getInt(eventType + "_size", PREFERENCE_INT_NOT_FOUND);
+    if (savedIndex != legacyIndex(shape) || saved == PREFERENCE_INT_NOT_FOUND) {
+      return defaultThresholdInUi(eventType);
+    }
+    return saved;
+  }
 
   @AutoValue
   abstract static class BlendshapeAndThreshold {
@@ -156,36 +147,12 @@ public class BlendshapeEventTriggerConfig {
     abstract Blendshape shape();
 
     abstract float threshold();
-
-    /**
-     * Create BlendshapeAndThreshold from blendshape order in UI instead of {@link Blendshape}
-     *
-     * @param blendshapeIndexInUi Index of the blendshape in UI.
-     * @param threshold Range 0 - 1.0.
-     * @return BlendshapeAndThreshold.
-     */
-    @Nullable
-    public static BlendshapeAndThreshold createFromIndexInUi(
-        int blendshapeIndexInUi, float threshold) {
-      if ((blendshapeIndexInUi >= BLENDSHAPE_FROM_ORDER_IN_UI.size()) || (blendshapeIndexInUi < 0)) {
-        Log.w(
-            TAG,
-            "Cannot create BlendshapeAndThreshold from blendshapeIndexInUi: "
-                + blendshapeIndexInUi);
-        return null;
-      }
-      Blendshape shape = BLENDSHAPE_FROM_ORDER_IN_UI.get(blendshapeIndexInUi);
-      return BlendshapeAndThreshold.create(shape, threshold);
-    }
   }
 
   private final HashMap<EventType, BlendshapeAndThreshold> configMap;
 
-
-
-
   /**
-   * Stores event and Blendshape pair that will be triggered when the threshold is passed.
+   * Stores each action's gesture and the strength that triggers it.
    *
    * @param context Context for open SharedPreference in device's local storage.
    */
@@ -212,13 +179,11 @@ public class BlendshapeEventTriggerConfig {
   }
 
   /**
-   * Update the face blendshape event trigger config from SharedPreference.
+   * Update one action's strength from SharedPreference.
    *
-   * @param eventTypeString String of {@link EventType} to update, such as "TOUCH" or "SWIPE_LEFT".
+   * @param eventTypeString String of {@link EventType} to update, such as "CURSOR_TOUCH".
    */
   public void updateOneConfigFromSharedPreference(String eventTypeString) {
-    Log.i(TAG, "updateOneConfigFromSharedPreference: " + eventTypeString);
-
     if (sharedPreferences == null) {
       Log.w(TAG, "sharedPreferences instance does not exist.");
       return;
@@ -232,78 +197,36 @@ public class BlendshapeEventTriggerConfig {
       return;
     }
 
-    int blendshapeIndexInUi = sharedPreferences.getInt(eventTypeString, -1);
-    if (blendshapeIndexInUi == -1) {
-      Log.i(
-          TAG,
-          "Key " + eventTypeString + " not found in SharedPreference, keep using default value.");
+    Blendshape shape = gestureFor(eventType);
+    if (shape == null) {
       return;
     }
-
-    int thresholdInUi =
-        sharedPreferences.getInt(eventTypeString + "_size", PREFERENCE_INT_NOT_FOUND);
-    if (thresholdInUi == PREFERENCE_INT_NOT_FOUND) {
-      Log.w(TAG, "Cannot find " + eventTypeString + "_size" + " in SharedPreference.");
-      return;
-    }
-
-    float threshold = (float) thresholdInUi / 100.f;
-    BlendshapeAndThreshold blendshapeAndThreshold =
-        BlendshapeAndThreshold.createFromIndexInUi(blendshapeIndexInUi, threshold);
-
-    if (blendshapeAndThreshold != null) {
-      configMap.put(eventType, blendshapeAndThreshold);
-      Log.i(
-          TAG,
-          "Apply "
-              + eventType.name()
-              + " with value: "
-              + blendshapeAndThreshold.shape()
-              + " "
-              + blendshapeAndThreshold.threshold());
-    }
+    float threshold = (float) thresholdInUi(sharedPreferences, eventType) / 100.f;
+    configMap.put(eventType, BlendshapeAndThreshold.create(shape, threshold));
   }
 
-
   /**
-   * Write binding config to local sharedpref a
-   * nd also send broadcast to tell background service to update its config.
-   * @param blendshape What face gesture needed to perform.
-   * @param eventType What event action to trigger.
+   * Save the strength of an action's gesture and tell the service to reload it.
+   *
+   * @param eventType What action's gesture.
    * @param thresholdInUI threshold in UI unit from 0 to 100.
    */
-  static void writeBindingConfig(Context context, Blendshape blendshape, EventType eventType,
-      int thresholdInUI)
-  {
-    Log.i(TAG, "writeBindingConfig: " + blendshape.toString() +" "+ eventType.toString() + " " + thresholdInUI);
+  static void writeThreshold(Context context, EventType eventType, int thresholdInUI) {
+    Blendshape shape = gestureFor(eventType);
+    if (shape == null) {
+      return;
+    }
+    Log.i(TAG, "writeThreshold: " + eventType + " " + thresholdInUI);
 
     SharedPreferences preferences = context.getSharedPreferences("GameFaceLocalConfig", Context.MODE_PRIVATE);
-    SharedPreferences.Editor editor = preferences.edit();
-    editor.putInt(eventType.toString(), BLENDSHAPE_FROM_ORDER_IN_UI.indexOf(blendshape));
-    editor.putInt(eventType.toString()+"_size", thresholdInUI);
-    editor.apply();
+    preferences.edit()
+        .putInt(eventType.toString(), legacyIndex(shape))
+        .putInt(eventType + "_size", thresholdInUI)
+        .apply();
 
     // Tell service to refresh its config.
     Intent intent = new Intent("LOAD_SHARED_CONFIG_GESTURE");
     intent.putExtra("configName", eventType.toString());
     context.sendBroadcast(intent);
   }
-
-  /**
-   * Get description text of event action type.
-   * @param eventType
-   * @return
-   */
-  public static String getActionDescription(Context context, BlendshapeEventTriggerConfig.EventType eventType) {
-
-
-    String[] keys = context.getResources().getStringArray(R.array.event_type_description_keys);
-    String[] values = context.getResources().getStringArray(R.array.event_type_description_keys_values);
-
-    int index = Arrays.asList(keys).indexOf(String.valueOf(eventType));
-    return values[index];
-
-  }
-
-
 }

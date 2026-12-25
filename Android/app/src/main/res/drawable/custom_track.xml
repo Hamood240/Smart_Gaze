@@ -14,22 +14,19 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
-
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true">
-        <shape android:dither="true" android:shape="rectangle" android:useLevel="false" android:visible="true">
-            <solid android:color="#0B57D0" />
-            <corners android:radius="25dp" />
-            <size android:width="2dp" android:height="18dp" />
+        <shape android:shape="rectangle">
+            <solid android:color="@color/sg_primary" />
+            <corners android:radius="100dp" />
+            <size android:width="52dp" android:height="28dp" />
         </shape>
     </item>
-    <item android:state_checked="false">
-        <shape android:dither="true" android:shape="rectangle" android:useLevel="false" android:visible="true">
-            <solid android:color="#DDE3EA" />
-            <stroke android:width="1dp"
-                android:color="#747775"/>
-            <corners android:radius="25dp" />
-            <size android:width="2dp" android:height="18dp" />
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#CFCAC0" />
+            <corners android:radius="100dp" />
+            <size android:width="52dp" android:height="28dp" />
         </shape>
     </item>
 </selector>

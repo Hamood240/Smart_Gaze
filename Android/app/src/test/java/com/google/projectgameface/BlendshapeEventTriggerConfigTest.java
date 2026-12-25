@@ -15,44 +15,76 @@
  */
 package com.google.projectgameface;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-
-import org.junit.Assert;
+import com.google.projectgameface.BlendshapeEventTriggerConfig.Blendshape;
+import com.google.projectgameface.BlendshapeEventTriggerConfig.BlendshapeAndThreshold;
+import com.google.projectgameface.BlendshapeEventTriggerConfig.EventType;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import static org.junit.Assert.assertEquals;
 @RunWith(AndroidJUnit4.class)
 public class BlendshapeEventTriggerConfigTest {
-  @Test
-  public void getOneConfig_buildSuccess_returnBlendshapeAndThreshold() {
-    // Create config and set to default.
-    BlendshapeEventTriggerConfig testConfig =
-        new BlendshapeEventTriggerConfig(ApplicationProvider.getApplicationContext());
-    testConfig.updateAllConfigFromSharedPreference();
+  private SharedPreferences preferences;
 
-    // Try edit the local preference.
-    SharedPreferences preferences =
+  @Before
+  public void setUp() {
+    preferences =
         ApplicationProvider.getApplicationContext()
             .getSharedPreferences("GameFaceLocalConfig", Context.MODE_PRIVATE);
-    SharedPreferences.Editor editor = preferences.edit();
-    // Try set TOUCH-->(RAISE_LEFT_EYEBROW, 0.9)
-    // 5 is RAISE_LEFT_EYEBROW.
-    editor.putInt(BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH.toString(), 5);
-    // 9 in UI unit will be 0.9 float.
-    editor.putInt(BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH.toString() + "_size", 90);
-    editor.apply();
+    preferences.edit().clear().commit();
+  }
 
-    // Load and apply new config "TOUCH".
-    testConfig.updateOneConfigFromSharedPreference(BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH.toString());
+  private BlendshapeAndThreshold load(EventType eventType) {
+    BlendshapeEventTriggerConfig config =
+        new BlendshapeEventTriggerConfig(ApplicationProvider.getApplicationContext());
+    return config.getAllConfig().get(eventType);
+  }
 
-    BlendshapeEventTriggerConfig.BlendshapeAndThreshold shapeAndThreshold =
-        testConfig.getAllConfig().get(BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH);
+  @Test
+  public void fixedGestures_withDefaultStrengths() {
+    BlendshapeAndThreshold touch = load(EventType.CURSOR_TOUCH);
+    assertEquals(Blendshape.TRIPLE_BLINK, touch.shape());
+    assertEquals(0.5f, touch.threshold(), 1e-6);
 
-    Assert.assertEquals(shapeAndThreshold.shape(), BlendshapeEventTriggerConfig.Blendshape.RAISE_LEFT_EYEBROW);
-    assertEquals(shapeAndThreshold.threshold(), 0.9f , 0.01);
+    BlendshapeAndThreshold reset = load(EventType.CURSOR_RESET);
+    assertEquals(Blendshape.MOUTH_RIGHT, reset.shape());
+    assertEquals(0.2f, reset.threshold(), 1e-6);
+  }
+
+  @Test
+  public void savedStrength_forTheSameGesture_isUsed() {
+    // How older versions saved "triple blink, strength 7" for Select.
+    preferences.edit().putInt("CURSOR_TOUCH", 9).putInt("CURSOR_TOUCH_size", 70).commit();
+    assertEquals(0.7f, load(EventType.CURSOR_TOUCH).threshold(), 1e-6);
+  }
+
+  @Test
+  public void savedStrength_forAnotherOldGesture_isIgnored() {
+    // Older versions could bind Select to "open mouth" (picker position 0) at strength 2.
+    preferences.edit().putInt("CURSOR_TOUCH", 0).putInt("CURSOR_TOUCH_size", 20).commit();
+    BlendshapeAndThreshold touch = load(EventType.CURSOR_TOUCH);
+    assertEquals(Blendshape.TRIPLE_BLINK, touch.shape());
+    assertEquals(0.5f, touch.threshold(), 1e-6);
+  }
+
+  @Test
+  public void writeThreshold_isReadBack() {
+    BlendshapeEventTriggerConfig.writeThreshold(
+        ApplicationProvider.getApplicationContext(), EventType.CURSOR_RESET, 40);
+    assertEquals(40, BlendshapeEventTriggerConfig.thresholdInUi(preferences, EventType.CURSOR_RESET));
+    assertEquals(0.4f, load(EventType.CURSOR_RESET).threshold(), 1e-6);
+  }
+
+  @Test
+  public void none_hasNoGesture() {
+    assertNull(BlendshapeEventTriggerConfig.gestureFor(EventType.NONE));
+    assertNull(load(EventType.NONE));
   }
 }

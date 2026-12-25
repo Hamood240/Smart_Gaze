@@ -14,20 +14,19 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
-
+<!-- Live gesture meter while the gesture is still below the threshold. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
-            <corners android:radius="6dp"/>
-            <solid android:color="#bef2d8"/>
+            <corners android:radius="6dp" />
+            <solid android:color="@color/sg_line" />
         </shape>
     </item>
-
     <item android:id="@android:id/progress">
         <scale android:scaleWidth="100%">
             <shape android:shape="rectangle">
-                <corners android:radius="6dp"/>
-                <solid android:color="#FBE343"/>
+                <corners android:radius="6dp" />
+                <solid android:color="@color/sg_sand" />
             </shape>
         </scale>
     </item>

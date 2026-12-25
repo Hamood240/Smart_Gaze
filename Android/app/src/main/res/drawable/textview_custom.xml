@@ -14,10 +14,11 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
-
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <stroke
-        android:width="2dp"
-        android:color="#2A6CD6" />
-    <corners android:radius="100dp" />
-</shape>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#263D6F6A">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/sg_primary_soft" />
+        </shape>
+    </item>
+</ripple>

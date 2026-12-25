@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Help tile icon: "!" on a soft clay circle (urgent, but calm). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M0,32a32,32 0,1 0,64 0a32,32 0,1 0,-64 0z" android:fillColor="#F2E2DE" />
+    <path android:pathData="M32,20V35" android:strokeColor="#A65A4C" android:strokeWidth="4.5" android:strokeLineCap="round" />
+    <path android:pathData="M29.5,42.5a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0z" android:fillColor="#A65A4C" />
+</vector>

@@ -2,11 +2,9 @@
 <resources>
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
-        <item name="android:windowSplashScreenBackground">@color/white</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/gameface_face_splash</item>
-
-        <item name="android:windowSplashScreenBrandingImage">@drawable/branding_200x80</item>
-        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenBackground">@color/sg_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/sg_splash</item>
+        <item name="android:windowSplashScreenAnimationDuration">800</item>
         <item name="postSplashScreenTheme">@style/AppTheme</item>
     </style>
 </resources>

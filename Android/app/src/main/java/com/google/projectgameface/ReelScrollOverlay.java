@@ -37,12 +37,19 @@ import android.widget.LinearLayout;
  * Shorts, Instagram / Facebook Reels, TikTok). Up goes to the previous reel, down to the next,
  * by swiping the feed like a finger would.
  *
+ * <p>Face control presses these buttons by <b>dwell only</b>: hold the cursor on a button for
+ * {@link #DWELL_MS} and it scrolls, with a progress ring around the cursor meanwhile (see
+ * {@link #updateDwell}). Blinking again and again to scroll would be tiring, so a triple blink
+ * on the buttons does nothing (see {@link #handleTap}). Finger taps still work.
+ *
  * <p>Sizes are in px of a 720 px wide screen and scaled to this one, like {@link
- * SideMenuOverlay}. Face-driven taps are checked with {@link #handleTap}; finger taps work
- * too. Main thread only.
+ * SideMenuOverlay}. Main thread only.
  */
 public class ReelScrollOverlay {
   private static final String TAG = "ReelScrollOverlay";
+
+  /** How long to hold the cursor on a button to scroll. Change it here. */
+  public static final long DWELL_MS = ButtonDwellTimer.BUTTON_DWELL_MS;
 
   private static final float REF_SCREEN_WIDTH = 720f;
   /** Button size and the gap between the two, in reference px. */
@@ -50,9 +57,14 @@ public class ReelScrollOverlay {
   private static final float GAP = 20;
   private static final float HOVER_STROKE = 4;
   private static final float HOVER_RADIUS = 16;
-  private static final int COLOR_HOVER = 0xFF1A73E8;
+  private static final int COLOR_HOVER = 0xFF3D6F6A;
   /** How far outside a button (reference px) a cursor tap still counts. */
   private static final float TAP_SLOP = 12;
+  /**
+   * Once the cursor is on a button, it counts as still on it up to this far outside (reference
+   * px), so face-cursor jitter at the edge does not restart the dwell.
+   */
+  private static final float STAY_SLOP = 30;
 
   /**
    * Top of the upper button, as a fraction of the screen height: above the like / comment /
@@ -78,6 +90,8 @@ public class ReelScrollOverlay {
   private ImageView upButton;
   private ImageView downButton;
   private View hoveredView;
+
+  private final ButtonDwellTimer dwellTimer = new ButtonDwellTimer();
 
   public ReelScrollOverlay(Context context, WindowManager windowManager) {
     this.context = context;
@@ -157,25 +171,44 @@ public class ReelScrollOverlay {
     upButton = null;
     downButton = null;
     hoveredView = null;
+    dwellTimer.reset();
   }
 
   /**
-   * A face-driven tap at screen position (x, y).
+   * A face-driven tap (triple blink) at screen position (x, y). The buttons are worked by dwell
+   * only, so a tap on them does nothing.
    *
-   * @return true if it was on a button, so it must not be passed on to the app.
+   * @return true if it was on a button, so it must not be passed on to the app (it would pause
+   *     the video).
    */
   public boolean handleTap(float x, float y) {
-    View button = buttonAt(x, y);
-    if (button == null) {
-      return false;
+    return cursorTarget(x, y) != null;
+  }
+
+  /** Whether the cursor at (x, y) is over one of the buttons. */
+  public boolean isOverButton(float x, float y) {
+    return cursorTarget(x, y) != null;
+  }
+
+  /**
+   * Runs the dwell for the cursor at (x, y); call every tick. Scrolls when the cursor has
+   * stayed on a button for {@link #DWELL_MS}.
+   *
+   * @param active Whether dwelling is allowed now (face visible, service on, menu closed).
+   * @return The timer state: draw the ring while {@code progress > 0}.
+   */
+  public ButtonDwellTimer.State updateDwell(float x, float y, long nowMs, boolean active) {
+    View button = cursorTarget(x, y);
+    ButtonDwellTimer.State state = dwellTimer.update(button, nowMs, DWELL_MS, active);
+    if (state.fire) {
+      scroll(button == downButton);
     }
-    scroll(button == downButton);
-    return true;
+    return state;
   }
 
   /** Outline the button the cursor at (x, y) is over. */
   public void updateHover(float x, float y) {
-    View view = isShown() ? buttonAt(x, y) : null;
+    View view = cursorTarget(x, y);
     if (view == hoveredView) {
       return;
     }
@@ -186,6 +219,23 @@ public class ReelScrollOverlay {
     if (view != null) {
       view.setSelected(true);
     }
+  }
+
+  /**
+   * The button the cursor at (x, y) is on: the button it was already on while still within
+   * {@link #STAY_SLOP} of it, otherwise {@link #buttonAt}.
+   */
+  private View cursorTarget(float x, float y) {
+    if (!isShown()) {
+      return null;
+    }
+    if (hoveredView != null) {
+      SideMenuController.Bounds bounds = boundsOf(hoveredView);
+      if (bounds != null && bounds.contains(x, y, px(STAY_SLOP))) {
+        return hoveredView;
+      }
+    }
+    return buttonAt(x, y);
   }
 
   /** The button at (x, y) allowing for slop, the closer one if both match, or null. */

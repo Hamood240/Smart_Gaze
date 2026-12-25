@@ -14,15 +14,8 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
-
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="oval">
-            <solid android:color="@android:color/transparent" />
-            <stroke
-                android:width="4dp"
-                android:color="#A8C7FA" />
-            <solid android:color="#A8C7FA" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/sg_primary_soft" />
+    <stroke android:width="3dp" android:color="@color/sg_primary_soft" />
+</shape>

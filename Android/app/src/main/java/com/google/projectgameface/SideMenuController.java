@@ -19,16 +19,13 @@ package com.google.projectgameface;
 /**
  * State of the on-screen navigation buttons and the Action menu, and what a cursor tap does.
  *
- * <p>While the menu is closed there are two corner buttons: Back (top-left) and the hamburger
- * (bottom-left), which opens the menu. While it is open the screen is dimmed and the menu has
- * a close button, previous/next page buttons and a grid of {@link SideMenuAction} tiles.
+ * <p>While the menu is closed there are two corner buttons: Back (top-left) and the menu button
+ * (bottom-left), which opens the menu. While it is open the screen is dimmed and the menu shows
+ * every {@link SideMenuAction} tile in one grid, plus a close button.
  *
  * <p>Pure logic with caller-supplied screen bounds, so it can be unit tested.
  */
 public class SideMenuController {
-
-  /** Tiles per page: a 3 x 3 grid. */
-  public static final int ITEMS_PER_PAGE = 9;
 
   /** What a point on screen is over. */
   public enum Target {
@@ -36,8 +33,6 @@ public class SideMenuController {
     BACK_BUTTON,
     MENU_BUTTON,
     CLOSE,
-    PREV_PAGE,
-    NEXT_PAGE,
     /** A tile; see {@link Hit#index}. */
     ITEM,
     /** Inside the open menu but not on a button. */
@@ -76,16 +71,14 @@ public class SideMenuController {
     public Bounds menuButton;
     public Bounds panel;
     public Bounds close;
-    public Bounds prevPage;
-    public Bounds nextPage;
-    /** Tiles on the current page, in order. */
+    /** The tiles, in order. */
     public Bounds[] items;
   }
 
   /** What a point is over. */
   public static final class Hit {
     public final Target target;
-    /** For {@link Target#ITEM}: index of the tile on the current page; otherwise -1. */
+    /** For {@link Target#ITEM}: index of the tile; otherwise -1. */
     public final int index;
 
     Hit(Target target, int index) {
@@ -117,7 +110,6 @@ public class SideMenuController {
 
   private final SideMenuAction[] actions;
   private boolean open = false;
-  private int page = 0;
 
   public SideMenuController(SideMenuAction[] actions) {
     this.actions = actions.clone();
@@ -127,46 +119,32 @@ public class SideMenuController {
     return open;
   }
 
-  /** Open on the first page, or close. */
   public void setOpen(boolean open) {
     this.open = open;
+  }
+
+  /** The tiles, in grid order. */
+  public SideMenuAction[] getActions() {
+    return actions.clone();
+  }
+
+  /**
+   * The cursor was held on a corner button for the dwell time: Back goes back, the menu
+   * button opens the menu. Nothing happens while the menu is open (they are under it).
+   */
+  public TapResult onCornerDwell(Target target) {
     if (open) {
-      page = 0;
+      return PASS_THROUGH;
     }
-  }
-
-  public int getPage() {
-    return page;
-  }
-
-  public int getPageCount() {
-    return Math.max(1, (actions.length + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE);
-  }
-
-  public boolean canGoToPreviousPage() {
-    return page > 0;
-  }
-
-  public boolean canGoToNextPage() {
-    return page < getPageCount() - 1;
-  }
-
-  /** Move one page back (delta -1) or on (+1) if there is one; returns whether it moved. */
-  public boolean changePage(int delta) {
-    if (!open || (delta < 0 ? !canGoToPreviousPage() : !canGoToNextPage())) {
-      return false;
+    switch (target) {
+      case BACK_BUTTON:
+        return GO_BACK;
+      case MENU_BUTTON:
+        setOpen(true);
+        return CONSUMED;
+      default:
+        return PASS_THROUGH;
     }
-    page += delta < 0 ? -1 : 1;
-    return true;
-  }
-
-  /** The tiles on the current page, in order. */
-  public SideMenuAction[] getActionsOnPage() {
-    int start = page * ITEMS_PER_PAGE;
-    int count = Math.max(0, Math.min(ITEMS_PER_PAGE, actions.length - start));
-    SideMenuAction[] onPage = new SideMenuAction[count];
-    System.arraycopy(actions, start, onPage, 0, count);
-    return onPage;
   }
 
   /**
@@ -184,10 +162,8 @@ public class SideMenuController {
       return best;
     }
     best = closer(best, bestDistance, layout.close, Target.CLOSE, -1, x, y, slopPx);
-    best = closer(best, bestDistance, layout.prevPage, Target.PREV_PAGE, -1, x, y, slopPx);
-    best = closer(best, bestDistance, layout.nextPage, Target.NEXT_PAGE, -1, x, y, slopPx);
     if (layout.items != null) {
-      int count = Math.min(layout.items.length, getActionsOnPage().length);
+      int count = Math.min(layout.items.length, actions.length);
       for (int i = 0; i < count; i++) {
         best = closer(best, bestDistance, layout.items[i], Target.ITEM, i, x, y, slopPx);
       }
@@ -216,8 +192,9 @@ public class SideMenuController {
    * A tap at (x, y).
    *
    * <ul>
-   *   <li>Closed: Back goes back; the hamburger opens the menu; anything else goes to the app.
-   *   <li>Open: close, previous and next page do that; a tile is chosen and the menu closes;
+   *   <li>Closed: a tap on Back or the menu button is swallowed (they work by dwell, see
+   *       {@link #onCornerDwell}); anything else goes to the app.
+   *   <li>Open: close does that; a tile is chosen and the menu closes;
    *       a tap elsewhere in the menu does nothing; a tap on the dimmed screen closes the menu.
    *       Nothing reaches the app while the menu is open.
    * </ul>
@@ -227,23 +204,17 @@ public class SideMenuController {
     if (!open) {
       switch (hit.target) {
         case BACK_BUTTON:
-          return GO_BACK;
         case MENU_BUTTON:
-          setOpen(true);
+          // The corner buttons are pressed by holding the cursor on them (see onCornerDwell);
+          // a tap there does nothing, and must not reach the app underneath either.
           return CONSUMED;
         default:
           return PASS_THROUGH;
       }
     }
     switch (hit.target) {
-      case PREV_PAGE:
-        changePage(-1);
-        return CONSUMED;
-      case NEXT_PAGE:
-        changePage(+1);
-        return CONSUMED;
       case ITEM:
-        SideMenuAction action = getActionsOnPage()[hit.index];
+        SideMenuAction action = actions[hit.index];
         setOpen(false);
         return new TapResult(true, false, action);
       case PANEL:

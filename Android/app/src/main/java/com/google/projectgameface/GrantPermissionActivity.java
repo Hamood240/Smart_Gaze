@@ -38,11 +38,11 @@ public class GrantPermissionActivity extends AppCompatActivity {
         TextView description = findViewById(R.id.description);
         ImageView imagePermission = findViewById(R.id.imagePermission);
         if(Objects.equals(permission, "grantAccessibility")){
-            description.setText("Change permissions in your device’s \napp settings. Give GameFace access to \nAccessibility.");
+            description.setText("Smart Gaze needs accessibility access to move the cursor and tap for you. Turn it on in your phone's Accessibility settings.");
             imagePermission.setImageResource(R.drawable.grant_accessibility);
         }
         else if(Objects.equals(permission, "grantCamera")){
-            description.setText("Change permissions in your device’s \napp settings. Give GameFace access to \nCamera.");
+            description.setText("Smart Gaze needs the front camera to follow your head and face. Allow camera access in your phone's app settings.");
             imagePermission.setImageResource(R.drawable.grant_camera);
         }
         findViewById(R.id.setting).setOnClickListener(v -> {

@@ -14,20 +14,21 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 -->
-
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Background track -->
-    <item android:id="@android:id/background">
-        <shape>
-            <solid android:color="#d2e3fc" /> <!-- Background color -->
+    <item android:id="@android:id/background" android:gravity="center_vertical|fill_horizontal">
+        <shape android:shape="rectangle">
+            <size android:height="6dp" />
+            <corners android:radius="3dp" />
+            <solid android:color="@color/sg_line" />
         </shape>
     </item>
-    <!-- Progress track -->
-    <item android:id="@android:id/progress">
-        <clip>
-            <shape>
-                <solid android:color="#1a73e8" /> <!-- Progress color -->
+    <item android:id="@android:id/progress" android:gravity="center_vertical|fill_horizontal">
+        <scale android:scaleWidth="100%">
+            <shape android:shape="rectangle">
+                <size android:height="6dp" />
+                <corners android:radius="3dp" />
+                <solid android:color="@color/sg_primary" />
             </shape>
-        </clip>
+        </scale>
     </item>
 </layer-list>

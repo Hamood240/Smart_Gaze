@@ -15,101 +15,72 @@
  */
 package com.google.projectgameface;
 
-import android.app.Activity;
-import android.app.Application;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.widget.SeekBar;
-
 import androidx.test.core.app.ApplicationProvider;
-import com.google.projectgameface.R;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import com.google.projectgameface.BlendshapeEventTriggerConfig.EventType;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
-import org.robolectric.Shadows;
-
-import static org.junit.Assert.assertEquals;
-
 @RunWith(AndroidJUnit4.class)
 public class GestureSizeActivityTest {
-  private final GestureSizeActivity gestureSizeActivity = new GestureSizeActivity();
-  private final Activity activityCursorBinding =
-      Robolectric.buildActivity(CursorBinding.class).create().get();
+  private SharedPreferences preferences;
 
-  @Test
-  public void tapGestureSize_addGestureSize_returnHigherValueThanDefault() {
-    GestureSizeActivity activityGestureSize =
-        Robolectric.buildActivity(GestureSizeActivity.class).create().get();
-    activityGestureSize.findViewById(R.id.Bigger).performClick();
-    SeekBar gestureSizeBar = activityGestureSize.findViewById(R.id.gestureSizeSeekBar);
-    int gestureSizeBarValue = gestureSizeBar.getProgress();
-
-    assertEquals(gestureSizeBarValue, gestureSizeActivity.getSeekBarDefaultValue() + 1);
-  }
-
-  @Test
-  public void tapGestureSize_reduceGestureSize_returnLowerValueThanDefault() {
-    GestureSizeActivity activityGestureSize =
-        Robolectric.buildActivity(GestureSizeActivity.class).create().get();
-    activityGestureSize.findViewById(R.id.Smaller).performClick();
-    SeekBar gestureSizeBar = activityGestureSize.findViewById(R.id.gestureSizeSeekBar);
-    int gestureSizeBarValue = gestureSizeBar.getProgress();
-
-    assertEquals(gestureSizeBarValue, gestureSizeActivity.getSeekBarDefaultValue() - 1);
-  }
-
-  @Test
-  public void getIntentValue_enterToGestureSizeActivity_getTouchGestureIndexAndTouchAction() {
-    activityCursorBinding.findViewById(R.id.tapLayout).performClick();
-    Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext()).getNextStartedActivity();
-    Activity activityChooseGesture =
-        Robolectric.buildActivity(ChooseGestureActivity.class).create().get();
-    activityChooseGesture.findViewById(R.id.rollLowerMouth).performClick();
-    activityChooseGesture.findViewById(R.id.nextBtn).performClick();
-    Intent actual =
-        Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext())
-            .getNextStartedActivity();
-    int gestureIndex = actual.getIntExtra("selectedGesture", 8);
-    String action = actual.getStringExtra("action");
-
-    assertEquals(gestureIndex, 3);
-    assertEquals(action, "CURSOR_TOUCH");
-  }
-
-  @Test
-  public void changeGesture_newGestureAndGestureSize_getGestureSizeIntValue() {
-    SharedPreferences preferences =
+  @Before
+  public void setUp() {
+    preferences =
         ApplicationProvider.getApplicationContext()
             .getSharedPreferences("GameFaceLocalConfig", Context.MODE_PRIVATE);
+    preferences.edit().clear().commit();
+  }
 
-    activityCursorBinding.findViewById(R.id.tapLayout).performClick();
-    Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext()).getNextStartedActivity();
-    Activity activityChooseGesture =
-        Robolectric.buildActivity(ChooseGestureActivity.class).create().get();
-    activityChooseGesture.findViewById(R.id.rollLowerMouth).performClick();
-    activityChooseGesture.findViewById(R.id.nextBtn).performClick();
-    Intent intentGestureSize =
-        Shadows.shadowOf((Application) ApplicationProvider.getApplicationContext())
-            .getNextStartedActivity();
-    GestureSizeActivity activityGestureSize =
+  private GestureSizeActivity open(EventType eventType) {
+    Intent intent =
+        new Intent(ApplicationProvider.getApplicationContext(), GestureSizeActivity.class);
+    intent.putExtra("eventType", eventType);
+    return Robolectric.buildActivity(GestureSizeActivity.class, intent).create().get();
+  }
+
+  private static int strength(GestureSizeActivity activity) {
+    return ((SeekBar) activity.findViewById(R.id.gestureSizeSeekBar)).getProgress();
+  }
+
+  @Test
+  public void opensAtDefaultStrength() {
+    assertEquals(2, strength(open(EventType.CURSOR_RESET)));
+    assertEquals(5, strength(open(EventType.CURSOR_TOUCH)));
+  }
+
+  @Test
+  public void biggerAndSmaller_changeStrengthByOne() {
+    GestureSizeActivity activity = open(EventType.CURSOR_RESET);
+    activity.findViewById(R.id.Bigger).performClick();
+    assertEquals(3, strength(activity));
+    activity.findViewById(R.id.Smaller).performClick();
+    activity.findViewById(R.id.Smaller).performClick();
+    assertEquals(1, strength(activity));
+  }
+
+  @Test
+  public void done_savesStrength() {
+    GestureSizeActivity activity = open(EventType.CURSOR_RESET);
+    activity.findViewById(R.id.Bigger).performClick();
+    activity.findViewById(R.id.doneBtn).performClick();
+    assertEquals(30, BlendshapeEventTriggerConfig.thresholdInUi(preferences, EventType.CURSOR_RESET));
+  }
+
+  @Test
+  public void withoutAction_closesItself() {
+    GestureSizeActivity activity =
         Robolectric.buildActivity(GestureSizeActivity.class).create().get();
-    activityGestureSize.findViewById(R.id.Bigger).performClick();
-    int selectedGesture = intentGestureSize.getIntExtra("selectedGesture", 8);
-    String action = intentGestureSize.getStringExtra("action");
-    SeekBar gestureSizeBar = activityGestureSize.findViewById(R.id.gestureSizeSeekBar);
-    int gestureSizeBarValue = gestureSizeBar.getProgress();
-    activityGestureSize.findViewById(R.id.doneBtn).performClick();
-    // saveGestureSelect() no longer exists; writeBindingConfig() is what the Done button calls.
-    BlendshapeEventTriggerConfig.writeBindingConfig(
-        ApplicationProvider.getApplicationContext(),
-        BlendshapeEventTriggerConfig.Blendshape.ROLL_LOWER_MOUTH,
-        BlendshapeEventTriggerConfig.EventType.CURSOR_TOUCH,
-        gestureSizeBarValue * 10);
-    int savedTouchGestureSize = preferences.getInt(action + "_size", 0);
-
-    assertEquals(savedTouchGestureSize, 30);
+    assertTrue(activity.isFinishing());
   }
 }
