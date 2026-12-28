@@ -1,0 +1,17 @@
+Smart Gaze
+Copyright 2026 Smart Gaze team
+
+This product is based on Project Gameface by Google LLC
+(https://github.com/google/project-gameface), licensed under the Apache License,
+Version 2.0. Copyright 2024 Google LLC.
+
+Changes made by the Smart Gaze team (2026):
+- Renamed the Android app, its package (com.smartgaze.app), classes, methods and resources,
+  and added Roman Urdu comments.
+- New features: triple-blink tap, hold-to-press controls, reel scroll buttons, home-screen page
+  turning, Action menu with SMS/Call to a saved caregiver contact, and Lock screen.
+- Removed the gestures and settings the app no longer uses.
+- New visual design, logo and texts.
+
+The offline wake-phrase listener uses Vosk (https://alphacephei.com/vosk) and its
+vosk-model-small-en-us-0.15 model, Copyright 2020 Alpha Cephei Inc, Apache License 2.0.
