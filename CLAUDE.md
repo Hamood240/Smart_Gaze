@@ -110,7 +110,7 @@ MainActivity (launcher, splash theme)
  │     └─ GestureStrengthActivity (extra `eventType` only): live score bar from the service
  │        (PREVIEW + com.smartgaze.app.SCORE_PREVIEW), Bigger/Smaller, Done → `saveStrength`.
  ├─ contactRow → ContactActivity
- └─ helpButton → TutorialActivity (video res/raw/tutorial.mp4) → PhoneStandActivity
+ └─ helpButton → TutorialActivity (player + one icon per video) → PhoneStandActivity
 ```
 
 ### UI and branding: "Smart Gaze" (2026-12-19)
@@ -134,8 +134,14 @@ CAMERA_BOX_IN/OUT, SMS_SENT). Google's Apache headers stay in Google-origin file
   cursor ring on a phone), `grant_camera` / `grant_accessibility`, `sg_ic_*`. The camera-box
   status PNGs (`set_3_*`) were recoloured from Google blue to the palette. The old gesture
   pictures were deleted with the gesture picker.
-- Landscape: only `layout-land/activity_gesture_strength.xml` remains; other screens scroll.
-- `res/raw/tutorial.mp4` is only 8 KB (probably a placeholder clip).
+- Landscape: `layout-land/` has `activity_gesture_strength.xml` and `activity_tutorial.xml`;
+  other screens scroll.
+- **Tutorial page (2027-01-01):** player on top, a 3-per-row grid of icons under it; tapping an
+  icon plays that video (tap the video to pause/play; nothing starts by itself). The list is the
+  `TutorialVideo` enum. **To add a video** (video 9, voice assistant, is still to come): put the
+  mp4 in `res/raw`, add an icon and one enum line. The clips are silent 1280x720 copies (~1 MB
+  each, H.264 CRF 23) of the 1080p masters in
+  `C:\Users\Hamood\AndroidStudioProjects\smart-gaze-system_\Smart_Gaze_Tutorial_Videos`.
 - Preview screens without a phone: a Robolectric test with `@GraphicsMode(NATIVE)` that draws the
   decor view to a PNG. It needs Robolectric ≥ 4.12 on Windows (4.11.1 has no Windows native
   runtime), so bump the version temporarily and put it back afterwards.
@@ -339,7 +345,7 @@ UP/DOWN/LEFT/RIGHT_SPEED (×175, default 3) and SMOOTHING (×5, default 1). UI: 
 | `CaregiverContact`, `ContactActivity`, `StatusBanner` | Ours: saved contact, SMS/call sending, on-screen status pill |
 | `VoiceAssistant`, `WakeListener`, `WakePhrase`, `VoiceCommand`, `UrduText`, `VoiceMatch`, `VoiceActions`, `VoiceActivity` | Ours: voice assistant (turns + panel, offline wake phrase, parser, Urdu, fuzzy matching, actions, settings screen) |
 | `MainActivity`, `GesturesActivity` → `GestureStrengthActivity`, `CursorSettingsActivity`, `ContactActivity` | Settings UI flow |
-| `PermissionHelpActivity`, `Tutorial*Activity` | Onboarding |
+| `PermissionHelpActivity`, `TutorialActivity` + `TutorialVideo`, `PhoneStandActivity` | Onboarding |
 
 Tests: `app/src/test/java/com/smartgaze/app/` (Robolectric + plain JUnit). Ours:
 `TripleBlinkDetectorTest`, `ReelDetectorTest`, `ActionMenuLogicTest`,
